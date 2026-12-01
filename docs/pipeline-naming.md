@@ -9,6 +9,13 @@ names (`ghcr.io/australian-imaging-service/<id>`) and in reconciler patterns.
 <species>/<anatomy>/<technique>[/<datatype>]/<pipeline>.yaml
 ```
 
+Utility pipelines, which handle data rather than analyse an image, follow a separate
+layout (see [Utility pipelines](#utility-pipelines)):
+
+```
+utils/<purpose>/<pipeline>.yaml
+```
+
 | Level | What it is | Values in use |
 |---|---|---|
 | species | The species the images are of | `human`, `mouse`, `rat` |
@@ -26,7 +33,7 @@ human.neuro.mri.dwi.preprocess
 human.neuro.pet.<pipeline>
 human.whole-body.ct.monai-segmentation
 mouse.neuro.mri.anat.<pipeline>
-human.any-anatomy.any-technique.phi-finder
+utils.deidentify.phi-finder
 ```
 
 Under `neuro`, names follow BIDS. BIDS groups its datatypes by modality: MRI covers
@@ -76,6 +83,23 @@ because the reconciler treats a changed ID as a new pipeline. So choose the prim
 placement by what the pipeline was designed for, not by every technique it happens to
 support.
 
+## Utility pipelines
+
+Some pipelines don't analyse an image, so species, anatomy and technique don't
+describe them. Examples are de-identification and data checks. These go under `utils/`,
+grouped by what they do:
+
+```
+utils/<purpose>/<pipeline>.yaml
+```
+
+For example, phi-finder removes identifying information from DICOM files, so its ID
+is `utils.deidentify.phi-finder`.
+
+Use `utils/` only for pipelines that work on the data rather than on what the image
+shows. An analysis pipeline that runs on any image still goes under the species path,
+with `any-anatomy` and `any-technique`.
+
 ## Selecting pipelines for a site
 
 Sites choose pipelines in their reconciler config with wildcard patterns on the ID,
@@ -84,7 +108,7 @@ where `*` also matches `.` (see [Releasing pipelines](releasing-pipelines.md)):
 ```yaml
 include:
   - human.*.mri.*                 # clinical MRI, any anatomy
-  - human.any-anatomy.*           # tools that work on any image, e.g. phi-finder
+  - utils.*                       # utility pipelines, e.g. phi-finder
 ```
 
 ```yaml
@@ -112,7 +136,7 @@ are installed.
 | `mri.human.neuro.bidsapp.smriprep` | `human.neuro.mri.anat.smriprep` |
 | `mri.human.neuro.dwi.preprocess` | `human.neuro.mri.dwi.preprocess` |
 | `mri.human.neuro.t1w.preprocess` | `human.neuro.mri.anat.t1w-preprocess` |
-| `quality-control.phi-finder` | `human.any-anatomy.any-technique.phi-finder` |
+| `quality-control.phi-finder` | `utils.deidentify.phi-finder` |
 | `wholebody_ct_segmentation` | `human.whole-body.ct.monai-segmentation` |
 
 `human.neuro.mri.anat.t1w-preprocess` is also upgraded from FastSurfer 2.2.0 to 2.6.1,
@@ -141,3 +165,9 @@ every other spec. In 26.11.0 the whole-body CT model was published as
 `wholebody_ct_segmentation`, outside the naming scheme. Its file is now
 `monai-segmentation.yaml`, set by a new optional `pipeline_name` field in the whitelist,
 and its XNAT command is `monai-segmentation`.
+
+In 26.11.0 phi-finder was published as `human.any-anatomy.any-technique.phi-finder`.
+It's now `utils.deidentify.phi-finder`, under the new `utils/` layout for pipelines
+that don't analyse an image. Sites that installed it from 26.11.0 get the new ID as a
+separate pipeline, and reconciler patterns such as `human.any-anatomy.*` need changing
+to `utils.*` (or `utils.deidentify.*`).
