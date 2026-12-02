@@ -170,6 +170,21 @@ workflow can publish a tag; editing a published spec requires a version bump.
 For MONAI-generated specs, set each model's `license` in
 `scripts/monai_whitelist.yaml` so regeneration retains it.
 
+An optional top-level `publication` block can distinguish an XNAT wrapper from
+AIS-developed work. Use `kind: wrapper` with an `upstream` title and URL for an
+XNAT wrapper, or `kind: ais-developed` for AIS-developed work. When present, the
+release description and related identifiers reflect this declaration. Confirm the classification with
+contributors. Adding it to an already published spec requires a version bump. If a pipeline pins its
+runtime pydra2app version, it must support this field (0.23.5 or later).
+
+```yaml
+publication:
+  kind: wrapper
+  upstream:
+    title: fMRIPrep
+    url: https://fmriprep.org
+```
+
 Each record contains the spec and release metadata linking to the exact source
 commit and digest-pinned image. The build jobs create drafts; the catalogue job
 prepares any missing drafts, publishes the GitHub release, then publishes the
