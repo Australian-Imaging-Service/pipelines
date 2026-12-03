@@ -4,6 +4,7 @@ import json
 import sys
 
 import pytest
+import yaml
 
 from scripts import zenodo
 
@@ -172,6 +173,114 @@ def test_rejects_missing_licence_and_changed_published_content(spec_dir, entry):
     )
     path.write_text(original.replace("Test description", "Changed description"))
     with pytest.raises(zenodo.ZenodoError, match="checksum mismatch"):
+        zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
+
+
+@pytest.mark.parametrize(
+    ("publication", "expected_description", "expected_relation"),
+    [
+        (
+            {
+                "kind": "wrapper",
+                "upstream": {
+                    "title": "External tool",
+                    "url": "https://example.org/tool",
+                },
+            },
+            'XNAT wrapper for <a href="https://example.org/tool">External tool</a>.',
+            {
+                "identifier": "https://example.org/tool",
+                "relation": "isDerivedFrom",
+            },
+        ),
+        (
+            {"kind": "ais-developed"},
+            "AIS-developed pipeline.",
+            None,
+        ),
+    ],
+)
+def test_publication_type_is_rendered_in_zenodo_metadata(
+    spec_dir, entry, publication, expected_description, expected_relation
+):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(
+        spec_path.read_text()
+        + yaml.safe_dump({"publication": publication}, sort_keys=False)
+    )
+
+    _, metadata, files = zenodo.build_metadata(
+        entry, "ais/pipelines", "b" * 40, spec_dir
+    )
+
+    assert expected_description in metadata["description"]
+    if expected_relation:
+        assert expected_relation in metadata["related_identifiers"]
+    else:
+        assert len(metadata["related_identifiers"]) == 1
+    manifest = json.loads(files["release-metadata.json"])
+    assert manifest["publication"] == publication
+
+
+def test_rejects_wrapper_publication_without_upstream(spec_dir, entry):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(spec_path.read_text() + "publication:\n  kind: wrapper\n")
+
+    with pytest.raises(zenodo.ZenodoError, match="requires upstream title and URL"):
+        zenodo.build_metadata(entry, "ais/pipelines", "b" * 40, spec_dir)
+
+
+@pytest.mark.parametrize(
+    "publication",
+    [
+        {"kind": "other"},
+        {"kind": "wrapper", "upstream": {"title": "", "url": "https://example.org"}},
+        {"kind": "wrapper", "upstream": {"title": "Tool", "url": "ftp://example.org"}},
+        {"kind": "wrapper", "upstream": {"title": "Tool", "url": "https://[bad"}},
+        {
+            "kind": "wrapper",
+            "upstream": {"title": "Tool", "url": "https://example.org/a b"},
+        },
+    ],
+)
+def test_rejects_invalid_publication(spec_dir, entry, publication):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(
+        spec_path.read_text() + yaml.safe_dump({"publication": publication})
+    )
+    with pytest.raises(zenodo.ZenodoError, match="publication|upstream URL"):
+        zenodo.build_metadata(entry, "ais/pipelines", "b" * 40, spec_dir)
+
+
+def test_unclassified_spec_retains_existing_metadata(spec_dir, entry):
+    _, metadata, files = zenodo.build_metadata(
+        entry, "ais/pipelines", "b" * 40, spec_dir
+    )
+    assert len(metadata["related_identifiers"]) == 1
+    assert "publication" not in json.loads(files["release-metadata.json"])
+
+
+def test_wrapper_draft_retry_checks_upstream_relation(spec_dir, entry):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(
+        spec_path.read_text()
+        + yaml.safe_dump(
+            {
+                "publication": {
+                    "kind": "wrapper",
+                    "upstream": {"title": "Tool", "url": "https://example.org/tool"},
+                }
+            }
+        )
+    )
+    client = FakeZenodo()
+    draft = zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
+    assert (
+        zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)["id"]
+        == draft["id"]
+    )
+    client.records[0]["metadata"]["related_identifiers"].pop()
+    with pytest.raises(zenodo.ZenodoError, match="draft metadata differs"):
         zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
 
 
