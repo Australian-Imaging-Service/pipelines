@@ -1,6 +1,6 @@
 ---
 source_file: /pydra2app-spec.yaml
-title: human.any-anatomy.any-technique.phi-finder
+title: utils.deidentify.phi-finder
 weight: 10
 
 ---
@@ -8,7 +8,7 @@ weight: 10
 ## Package Info
 |Key|Value|
 |---|-----|
-|Name|human.any-anatomy.any-technique.phi-finder|
+|Name|utils.deidentify.phi-finder|
 |Title|PHI-Finder|
 |Version|0.1.16|
 |Base image|`debian:bookworm-slim`|

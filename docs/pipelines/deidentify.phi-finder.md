@@ -1,6 +1,6 @@
 ---
-source_file: /home/runner/work/pipelines/pipelines/specs/australian-imaging-service/human/any-anatomy/any-technique/phi-finder.yaml
-title: any-anatomy.any-technique.phi-finder
+source_file: /home/runner/work/pipelines/pipelines/specs/australian-imaging-service/utils/deidentify/phi-finder.yaml
+title: deidentify.phi-finder
 weight: 10
 
 ---
@@ -8,7 +8,7 @@ weight: 10
 ## Package Info
 |Key|Value|
 |---|-----|
-|Name|any-anatomy.any-technique.phi-finder|
+|Name|deidentify.phi-finder|
 |Title|PHI-Finder|
 |Version|0.1.16|
 |Base image|`debian:bookworm-slim`|
