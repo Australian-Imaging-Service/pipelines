@@ -174,6 +174,36 @@ def load_spec_metadata(spec, spec_dir):
         if author.get("affliation"):
             creator["affiliation"] = author["affliation"]
         creators.append(creator)
+
+    publication = data.get("publication")
+    if publication is not None:
+        require(isinstance(publication, dict), f"{spec}: publication must be a mapping")
+        kind = publication.get("kind")
+        require(
+            kind in ("wrapper", "ais-developed"),
+            f"{spec}: publication.kind must be wrapper or ais-developed",
+        )
+        if kind == "wrapper":
+            upstream = publication.get("upstream")
+            require(
+                isinstance(upstream, dict)
+                and isinstance(upstream.get("title"), str)
+                and upstream["title"].strip()
+                and isinstance(upstream.get("url"), str),
+                f"{spec}: wrapper publication requires upstream title and URL",
+            )
+            try:
+                parsed_url = urlsplit(upstream["url"])
+            except ValueError as exc:
+                raise ZenodoError(
+                    f"{spec}: upstream URL must be an http(s) URL"
+                ) from exc
+            require(
+                parsed_url.scheme in ("http", "https")
+                and parsed_url.netloc
+                and not any(c.isspace() for c in upstream["url"]),
+                f"{spec}: upstream URL must be an http(s) URL",
+            )
     return content, data, creators
 
 
@@ -211,11 +241,33 @@ def build_metadata(entry, repository, commit, spec_dir):
         "image": entry["image"],
         "spec_sha256": hashlib.sha256(content).hexdigest(),
     }
+    publication = data.get("publication")
+    if publication is None:
+        publication_description = ""
+    elif publication["kind"] == "wrapper":
+        upstream = publication["upstream"]
+        publication_description = (
+            f'<p>XNAT wrapper for <a href="{html.escape(upstream["url"], quote=True)}">'
+            f"{html.escape(upstream['title'])}</a>.</p>"
+        )
+        manifest["publication"] = publication
+    else:
+        publication_description = "<p>AIS-developed pipeline.</p>"
+        manifest["publication"] = publication
     description = (
-        f"<p>{html.escape(data['docs']['description'].strip())}</p>"
+        publication_description
+        + f"<p>{html.escape(data['docs']['description'].strip())}</p>"
         f'<p>Source: <a href="{html.escape(source_url, quote=True)}">'
         f"pipeline specification</a>. Image: <code>{html.escape(entry['image'])}</code>.</p>"
     )
+    related_identifiers = [{"identifier": source_url, "relation": "isDocumentedBy"}]
+    if publication is not None and publication["kind"] == "wrapper":
+        related_identifiers.append(
+            {
+                "identifier": publication["upstream"]["url"],
+                "relation": "isDerivedFrom",
+            }
+        )
     metadata = {
         "title": data["title"],
         "upload_type": "software",
@@ -226,9 +278,7 @@ def build_metadata(entry, repository, commit, spec_dir):
         "license": data["license"],
         "keywords": [marker],
         "prereserve_doi": True,
-        "related_identifiers": [
-            {"identifier": source_url, "relation": "isDocumentedBy"}
-        ],
+        "related_identifiers": related_identifiers,
     }
     files = {
         "pipeline-spec.yaml": content,
@@ -302,10 +352,21 @@ def prepare(client, entry, repository, commit, spec_dir):
         creators = deposit["metadata"].get("creators", [])
         actual_license = deposit["metadata"].get("license")
         expected_license = metadata["license"]
+        expected_upstream = metadata["related_identifiers"][1:]
+        actual_related = deposit["metadata"].get("related_identifiers", [])
         require(
             all(deposit["metadata"].get(key) == metadata[key] for key in comparable)
             and licenses_match(actual_license, expected_license)
             and marker in deposit["metadata"].get("keywords", [])
+            and all(
+                any(
+                    isinstance(actual, dict)
+                    and actual.get("identifier") == expected["identifier"]
+                    and actual.get("relation") == expected["relation"]
+                    for actual in actual_related
+                )
+                for expected in expected_upstream
+            )
             and len(creators) == len(metadata["creators"])
             and all(
                 all(actual.get(key) == value for key, value in expected.items())
