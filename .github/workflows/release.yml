@@ -68,6 +68,7 @@ jobs:
           # a path that matches no spec fails the job rather than silently
           # excluding nothing.
           EXCLUDED: |
+            human/whole-body/ct/monai-segmentation  # Not working after rename
             human/neuro/mri/anat/smriprep   # BIDS app, unverified against the current pydra2app schema
         run: |
           set -euo pipefail
