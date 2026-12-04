@@ -39,9 +39,11 @@ commands:
     task:
       type: python
       function: phi_finder.dicom_tools.utils:deidentify_dicom_files
-  aggregate-reports:
-    operates_on: medimage/dataset
-    assessor_outputs: true
-    task:
-      type: python
-      function: phi_finder.reporting.aggregate:aggregate_reports
+  # Disabled until pydra2app make-docs supports XNAT-only fields (assessor_outputs),
+  # which dataset-level commands need.
+  # aggregate-reports:
+  #   operates_on: medimage/dataset
+  #   assessor_outputs: true
+  #   task:
+  #     type: python
+  #     function: phi_finder.reporting.aggregate:aggregate_reports
