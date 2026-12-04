@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 260" width="1100" height="260" role="img" aria-labelledby="title desc">
+  <title id="title">pydra-compose-monai at sync time and at run time</title>
+  <desc id="desc">At sync time spec_fragment reads the bundle's metadata.json and emits sources and sinks into the spec YAML. At run time XNAT launches the command, DICOM scans are converted to NIfTI with dcm2niix, and MonaiTask loads the bundle and weights from /monai-bundles via ConfigWorkflow and writes outputs to frametree sinks.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #b9c6c3; stroke-width: 1.3; }
+    .box.acc { fill: #e2f2ef; stroke: #0b7a6b; }
+    .grp { fill: none; stroke: #b9c6c3; stroke-width: 1; stroke-dasharray: 2 4; }
+    .t { fill: #16221f; font: 600 13px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .s { fill: #5a6b67; font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .l { fill: #5a6b67; font: 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .cap { fill: #5a6b67; font: 600 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: .07em; }
+    .ln { fill: none; stroke: #5a6b67; stroke-width: 1.4; }
+    .ln.acc { stroke: #0b7a6b; }
+    .mk { fill: #5a6b67; }
+    .mk.acc { fill: #0b7a6b; }
+  </style>
+  <defs>
+    <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+    <marker id="m1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk acc" d="M0,0L10,5L0,10z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1100" height="260"/>
+
+  <!-- sync time -->
+  <rect class="grp" x="10" y="10" width="530" height="240" rx="6"/>
+  <text class="cap" x="26" y="34">SYNC TIME · CI RUNNER</text>
+  <rect class="box" x="30" y="80" width="130" height="60" rx="5"/>
+  <text class="t" x="95" y="105" text-anchor="middle">Bundle</text>
+  <text class="s" x="95" y="124" text-anchor="middle">metadata.json</text>
+  <rect class="box acc" x="210" y="80" width="130" height="60" rx="5"/>
+  <text class="t" x="275" y="105" text-anchor="middle">spec_fragment()</text>
+  <text class="s" x="275" y="124" text-anchor="middle">spec_parser.py</text>
+  <rect class="box" x="390" y="80" width="130" height="60" rx="5"/>
+  <text class="t" x="455" y="105" text-anchor="middle">Spec YAML</text>
+  <text class="s" x="455" y="124" text-anchor="middle">sources · sinks</text>
+  <path class="ln" d="M160,110 H208" marker-end="url(#m1)"/>
+  <text class="l" x="185" y="102" text-anchor="middle">reads</text>
+  <path class="ln acc" d="M340,110 H388" marker-end="url(#m1a)"/>
+  <text class="l" x="365" y="102" text-anchor="middle">emits</text>
+  <text class="l" x="30" y="190">The bundle is then discarded; nothing from it is committed.</text>
+  <text class="s" x="30" y="210">task: {type: monai, bundle: /monai-bundles/&lt;model&gt;}</text>
+
+  <!-- run time -->
+  <rect class="grp" x="560" y="10" width="530" height="240" rx="6"/>
+  <text class="cap" x="576" y="34">RUN TIME · INSIDE THE IMAGE</text>
+  <rect class="box" x="580" y="80" width="130" height="60" rx="5"/>
+  <text class="t" x="645" y="105" text-anchor="middle">XNAT launch</text>
+  <text class="s" x="645" y="124" text-anchor="middle">command JSON</text>
+  <rect class="box acc" x="760" y="80" width="130" height="60" rx="5"/>
+  <text class="t" x="825" y="105" text-anchor="middle">MonaiTask</text>
+  <text class="s" x="825" y="124" text-anchor="middle">type: monai</text>
+  <rect class="box" x="940" y="80" width="130" height="60" rx="5"/>
+  <text class="t" x="1005" y="105" text-anchor="middle">Outputs</text>
+  <text class="s" x="1005" y="124" text-anchor="middle">frametree sinks</text>
+  <rect class="box" x="760" y="180" width="130" height="50" rx="5"/>
+  <text class="t" x="825" y="201" text-anchor="middle">Bundle + weights</text>
+  <text class="s" x="825" y="219" text-anchor="middle">/monai-bundles/</text>
+  <path class="ln" d="M710,110 H758" marker-end="url(#m1)"/>
+  <text class="l" x="735" y="102" text-anchor="middle">inputs</text>
+  <path class="ln" d="M890,110 H938" marker-end="url(#m1)"/>
+  <text class="l" x="915" y="102" text-anchor="middle">writes</text>
+  <path class="ln acc" d="M825,180 V142" marker-end="url(#m1a)"/>
+  <text class="l" x="834" y="166">ConfigWorkflow loads</text>
+  <text class="l" x="580" y="196">DICOM scans are converted</text>
+  <text class="l" x="580" y="212">to NIfTI by dcm2niix first</text>
+</svg>

@@ -100,6 +100,12 @@ with the bundle's checkpoint loaded. The bundle's preprocessing, network and
 postprocessing all run as the model authors defined them. AIS adds nothing to
 the model itself.
 
+![pydra-compose-monai at sync time and at run time. At sync time, on the CI runner, spec_fragment() reads the bundle's metadata.json and writes the sources and sinks into the spec, and the bundle is then discarded. At run time, inside the image, XNAT launches the command, DICOM scans are converted to NIfTI by dcm2niix, and MonaiTask loads the bundle and weights from /monai-bundles and writes the outputs.](sync-vs-run-time.svg)
+
+*pydra-compose-monai is used twice. On the CI runner it describes the bundle so
+the spec can be written. Inside the image it runs the bundle. The build in
+between never reads the bundle; it only copies it into place.*
+
 ## Why it is designed this way
 
 **Weights are not committed to git.** A bundle's weights are tens to hundreds
