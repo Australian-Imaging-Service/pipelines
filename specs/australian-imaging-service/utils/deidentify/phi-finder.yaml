@@ -1,7 +1,12 @@
 schema_version: '2.0'
-title: PHI-Finder
 license: apache-2.0
-version: "0.1.16"
+title: PHI-Finder
+version: &package_version "0.1.20"
+publication:
+  kind: wrapper
+  upstream:
+    title: phi-finder
+    url: https://pypi.org/project/phi-finder/
 authors:
   - name: Pedro Faustini
     email: pedro.faustini@mq.edu.au
@@ -9,20 +14,23 @@ authors:
     email: tom.g.close@gmail.com
 docs:
   description: >-
-    PHI-Finder is a tool for de-identifying DICOM files. It uses Tesseract OCR to extract text from images and then applies a set of rules to identify and remove sensitive information. The tool is designed to be easy to use and can be run from the command line or as part of a larger pipeline.
+    PHI-Finder is a tool for de-identifying DICOM files. It uses Tesseract OCR to
+    extract text from images and then applies a set of rules to identify and remove
+    sensitive information. The tool is designed to be easy to use and can be run
+    from the command line or as part of a larger pipeline.
   info_url: https://github.com/Australian-Imaging-Service/phi-finder
 packages:
   system:
-    - libglib2.0-0
-    - libgl1
-    - poppler-utils
+    - libglib2.0-0 
+    - libgl1  
+    - poppler-utils 
     - ghostscript
     - qpdf
     - g++
   conda:
     tesseract: 5.5.0
   pip:
-    phi-finder: "0.1.16"
+    phi-finder: *package_version
     torch:
     thinc:
 commands:
@@ -31,3 +39,11 @@ commands:
     task:
       type: python
       function: phi_finder.dicom_tools.utils:deidentify_dicom_files
+  # Disabled until pydra2app make-docs supports XNAT-only fields (assessor_outputs),
+  # which dataset-level commands need.
+  # aggregate-reports:
+  #   operates_on: medimage/dataset
+  #   assessor_outputs: true
+  #   task:
+  #     type: python
+  #     function: phi_finder.reporting.aggregate:aggregate_reports

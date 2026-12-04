@@ -10,7 +10,7 @@ weight: 10
 |---|-----|
 |Name|deidentify.phi-finder|
 |Title|PHI-Finder|
-|Version|0.1.16|
+|Version|0.1.20|
 |Base image|`debian:bookworm-slim`|
 |Maintainer|Pedro Faustini (pedro.faustini@mq.edu.au)|
 |Info URL|https://github.com/Australian-Imaging-Service/phi-finder|
