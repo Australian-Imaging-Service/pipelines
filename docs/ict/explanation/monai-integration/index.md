@@ -92,6 +92,12 @@ listed in the release catalogue alongside the other pipelines. See the
 [release process](../../developers/explanation/release-process.md) for the
 general flow.
 
+![The release.yml job graph. validate-catalogue runs first, then discover-specs finds every spec, removes excluded ones, validates metadata and plans which images need building. One build-and-deploy job runs per planned spec: it fetches the MONAI bundle (MONAI specs only), builds the image with pydra2app, extracts the XNAT command JSON and generates docs, and on tags pushes the image to ghcr.io and records a release entry. On tags, publish-catalogue publishes the GitHub Release and publish-docs triggers the AIS site rebuild. build-docs updates the docs branch on pushes to main.](release-jobs.svg)
+
+*Pull requests and branch pushes build every planned image but publish
+nothing. Only a tag push publishes images and the release catalogue. The
+highlighted step is the only one specific to MONAI.*
+
 ### 4. At run time the task runs the bundle
 
 When XNAT launches the command, pydra-compose-monai's `MonaiTask` loads the
