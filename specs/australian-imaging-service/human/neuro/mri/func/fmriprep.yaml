@@ -1,7 +1,7 @@
 title: "Functional MRI data preprocessing pipeline"
 license: apache-2.0
 schema_version: 2.0
-version: "25.2.6"
+version: "25.2.5-post1"
 publication:
   kind: wrapper
   upstream:
