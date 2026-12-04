@@ -10,7 +10,7 @@ weight: 10
 |---|-----|
 |Name|neuro.mri.func.fmriprep|
 |Title|Functional MRI data preprocessing pipeline|
-|Version|25.2.5|
+|Version|25.2.5-post1|
 |Base image|`nipreps/fmriprep:25.2.5`|
 |Maintainer|Thomas G. Close (thomas.close@sydney.edu.au)|
 |Info URL|https://fmriprep.org|

@@ -10,7 +10,7 @@ weight: 10
 |---|-----|
 |Name|neuro.mri.anat.t1w-preprocess|
 |Title|Preprocess T1-weighted MRI|
-|Version|1.1.5|
+|Version|1.1.5-post1|
 |Base image|`deepmi/fastsurfer:cu126-v2.6.1`|
 |Maintainer|Arkiev D'Souza (arkiev.dsouza@sydney.edu.au)|
 |Info URL|https://placeholder.org|

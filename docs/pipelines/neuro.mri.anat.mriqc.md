@@ -10,7 +10,7 @@ weight: 10
 |---|-----|
 |Name|neuro.mri.anat.mriqc|
 |Title|Extract quality control metrics from T1w, T2W and fMRI data|
-|Version|26.1.1|
+|Version|26.1.1-post1|
 |Base image|`nipreps/mriqc:26.1.1`|
 |Maintainer|Thomas G. Close (thomas.close@sydney.edu.au)|
 |Info URL|https://mriqc.readthedocs.io|

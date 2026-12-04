@@ -10,7 +10,7 @@ weight: 10
 |---|-----|
 |Name|neuro.mri.dwi.preprocess|
 |Title|Preprocess diffusion-weighted MRI|
-|Version|0.1.1|
+|Version|0.1.1-post1|
 |Base image|`debian:bookworm-slim`|
 |Maintainer|Arkiev D'Souza (arkiev.dsouza@sydney.edu.au)|
 |Info URL|https://placeholder.org|
