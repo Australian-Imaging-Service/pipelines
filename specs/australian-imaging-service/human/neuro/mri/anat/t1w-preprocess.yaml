@@ -1,7 +1,9 @@
 title: "Preprocess T1-weighted MRI" # Short name for the pipeline referenced in the UI
 license: apache-2.0
 schema_version: "2.0" # the version of the specification format used for this file
-version: "1.1.5"
+version: "1.1.5-post1"
+publication:
+  kind: ais-developed
 base_image:
   # The FastSurfer image, so FastSurfer runs inside this container
   name: deepmi/fastsurfer
