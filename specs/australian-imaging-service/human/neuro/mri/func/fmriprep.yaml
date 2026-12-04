@@ -1,10 +1,15 @@
 title: "Functional MRI data preprocessing pipeline"
 license: apache-2.0
 schema_version: 2.0
-version: &package_version "25.2.5"
+version: "25.2.6"
+publication:
+  kind: wrapper
+  upstream:
+    title: fMRIPrep
+    url: https://fmriprep.org
 base_image:
   name: nipreps/fmriprep
-  tag: *package_version
+  tag: "25.2.5"
   package_manager: apt
 packages:
   pip:
