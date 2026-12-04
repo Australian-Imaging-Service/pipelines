@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 370" width="1100" height="370" role="img" aria-labelledby="title desc">
+  <title id="title">release.yml job graph</title>
+  <desc id="desc">validate-catalogue, then discover-specs (find specs, minus EXCLUDED, validate metadata, plan-builds), then one build-and-deploy job per spec that fetches the MONAI bundle for MONAI specs, builds with pydra2app, extracts the XNAT command JSON, generates docs, and on tags pushes to ghcr.io and records a release entry. On tags it feeds publish-catalogue; build-docs updates the docs branch on main, and publish-docs triggers the AIS site rebuild on tags.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #b9c6c3; stroke-width: 1.3; }
+    .box.acc { fill: #e2f2ef; stroke: #0b7a6b; }
+    .dash { stroke-dasharray: 5 4; }
+    .grp { fill: none; stroke: #b9c6c3; stroke-width: 1; stroke-dasharray: 2 4; }
+    .t { fill: #16221f; font: 600 13px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .t2 { fill: #16221f; font: 500 12px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .s { fill: #5a6b67; font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .l { fill: #5a6b67; font: 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .cap { fill: #5a6b67; font: 600 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: .07em; }
+    .tag { fill: #0b7a6b; font: 500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .ln { fill: none; stroke: #5a6b67; stroke-width: 1.4; }
+    .mk { fill: #5a6b67; }
+  </style>
+  <defs>
+    <marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1100" height="370"/>
+
+  <text class="l" x="20" y="24">Triggers: push to main or develop, any tag, PRs, manual</text>
+  <rect class="box" x="20" y="50" width="160" height="56" rx="5"/>
+  <text class="t" x="100" y="74" text-anchor="middle">validate-catalogue</text>
+  <text class="s" x="100" y="92" text-anchor="middle">pytest</text>
+  <path class="ln" d="M180,78 H208" marker-end="url(#m4)"/>
+
+  <!-- discover-specs -->
+  <rect class="box" x="210" y="50" width="170" height="56" rx="5"/>
+  <text class="t" x="295" y="74" text-anchor="middle">discover-specs</text>
+  <text class="s" x="295" y="92" text-anchor="middle">builds the matrix</text>
+  <rect class="box" x="215" y="130" width="160" height="34" rx="4"/>
+  <text class="s" x="295" y="151" text-anchor="middle">find specs/*.yaml</text>
+  <rect class="box" x="215" y="184" width="160" height="34" rx="4"/>
+  <text class="s" x="295" y="205" text-anchor="middle">minus EXCLUDED</text>
+  <rect class="box" x="215" y="238" width="160" height="34" rx="4"/>
+  <text class="s" x="295" y="259" text-anchor="middle">validate metadata</text>
+  <rect class="box" x="215" y="292" width="160" height="34" rx="4"/>
+  <text class="s" x="295" y="313" text-anchor="middle">plan-builds → changed</text>
+  <path class="ln" d="M295,106 V128" marker-end="url(#m4)"/>
+  <path class="ln" d="M295,164 V182" marker-end="url(#m4)"/>
+  <path class="ln" d="M295,218 V236" marker-end="url(#m4)"/>
+  <path class="ln" d="M295,272 V290" marker-end="url(#m4)"/>
+  <path class="ln" d="M375,309 H418" marker-end="url(#m4)"/>
+  <text class="l" x="397" y="301" text-anchor="middle">matrix</text>
+
+  <!-- build-and-deploy -->
+  <rect class="grp" x="420" y="30" width="420" height="320" rx="6"/>
+  <text class="cap" x="436" y="52">BUILD-AND-DEPLOY · ONE JOB PER SPEC</text>
+  <rect class="box acc" x="440" y="66" width="380" height="34" rx="4"/>
+  <text class="t2" x="454" y="88">Fetch MONAI bundle → ./resources</text>
+  <text class="tag" x="806" y="88" text-anchor="end">MONAI specs only</text>
+  <rect class="box" x="440" y="110" width="380" height="34" rx="4"/>
+  <text class="t2" x="454" y="132">pydra2app make xnat --resources-dir</text>
+  <rect class="box" x="440" y="154" width="380" height="34" rx="4"/>
+  <text class="t2" x="454" y="176">Extract XNAT command JSON</text>
+  <rect class="box" x="440" y="198" width="380" height="34" rx="4"/>
+  <text class="t2" x="454" y="220">Generate docs inside the image</text>
+  <rect class="box dash" x="440" y="242" width="380" height="34" rx="4"/>
+  <text class="t2" x="454" y="264">docker push → ghcr.io</text>
+  <text class="s" x="806" y="264" text-anchor="end">tags only</text>
+  <rect class="box dash" x="440" y="286" width="380" height="34" rx="4"/>
+  <text class="t2" x="454" y="308">Record release entry</text>
+  <text class="s" x="806" y="308" text-anchor="end">tags only</text>
+
+  <!-- downstream jobs -->
+  <rect class="box dash" x="880" y="50" width="200" height="56" rx="5"/>
+  <text class="t" x="980" y="74" text-anchor="middle">publish-catalogue</text>
+  <text class="s" x="980" y="92" text-anchor="middle">GitHub Release · tags</text>
+  <rect class="box" x="880" y="160" width="200" height="56" rx="5"/>
+  <text class="t" x="980" y="184" text-anchor="middle">build-docs</text>
+  <text class="s" x="980" y="202" text-anchor="middle">docs branch · main</text>
+  <rect class="box dash" x="880" y="270" width="200" height="56" rx="5"/>
+  <text class="t" x="980" y="294" text-anchor="middle">publish-docs</text>
+  <text class="s" x="980" y="312" text-anchor="middle">AIS site rebuild · tags</text>
+  <path class="ln" d="M840,78 H878" marker-end="url(#m4)"/>
+  <path class="ln" d="M840,188 H878" marker-end="url(#m4)"/>
+  <path class="ln" d="M980,216 V268" marker-end="url(#m4)"/>
+</svg>
