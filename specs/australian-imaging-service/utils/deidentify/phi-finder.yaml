@@ -1,6 +1,11 @@
 schema_version: '2.0'
 title: PHI-Finder
 version: &package_version "0.1.20"
+publication:
+  kind: wrapper
+  upstream:
+    title: phi-finder
+    url: https://pypi.org/project/phi-finder/
 authors:
   - name: Pedro Faustini
     email: pedro.faustini@mq.edu.au
