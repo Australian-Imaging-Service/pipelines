@@ -53,6 +53,12 @@ under `declined:` with a reason, so they are not raised again. A triage report
 decision, declined models whose version has moved on, and approved models that
 have been withdrawn from the Zoo.
 
+![How the whitelist classifies Model Zoo models. Every model in the Zoo listing is approved (listed under models:, and sync generates a spec), declined (listed under declined: with a reason and at_version, and skipped until the Zoo moves past that version), or undecided (in neither list, and reported in the triage issue). A fourth group, withdrawn, covers approved models no longer in the Zoo, which are also reported in the triage issue.](whitelist.svg)
+
+*Every Zoo model falls into exactly one of the first three groups. The fourth
+catches approved models that have disappeared from the Zoo, which would
+otherwise leave a spec for a model that no longer exists.*
+
 ### 2. The generator writes a self-contained spec
 
 `python -m scripts.monai_specs sync` downloads each approved bundle, reads its
