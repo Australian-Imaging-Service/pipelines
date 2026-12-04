@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 225" width="1120" height="225" role="img" aria-labelledby="title desc">
+  <title id="title">MONAI sync steps</title>
+  <desc id="desc">Each run: fetch_available and filter_whitelist once; then for each approved model, download the bundle, generate_spec, and is_changed against the spec on disk; then open one PR on the monai-spec-sync branch. Then triage runs and opens an S4 triage issue only if models need a decision.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #b9c6c3; stroke-width: 1.3; }
+    .box.acc { fill: #e2f2ef; stroke: #0b7a6b; }
+    .dash { stroke-dasharray: 5 4; }
+    .grp { fill: none; stroke: #b9c6c3; stroke-width: 1; stroke-dasharray: 2 4; }
+    .t { fill: #16221f; font: 600 13px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .s { fill: #5a6b67; font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .l { fill: #5a6b67; font: 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .cap { fill: #5a6b67; font: 600 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: .07em; }
+    .ln { fill: none; stroke: #5a6b67; stroke-width: 1.4; }
+    .mk { fill: #5a6b67; }
+  </style>
+  <defs>
+    <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1120" height="225"/>
+
+  <text class="cap" x="20" y="26">EACH RUN</text>
+  <rect class="grp" x="380" y="32" width="544" height="80" rx="6"/>
+  <text class="cap" x="388" y="26">FOR EACH APPROVED MODEL</text>
+  <rect class="box" x="20" y="40" width="160" height="64" rx="5"/>
+  <text class="t" x="100" y="67" text-anchor="middle">fetch_available</text>
+  <text class="s" x="100" y="87" text-anchor="middle">Zoo listing</text>
+  <rect class="box acc" x="204" y="40" width="160" height="64" rx="5"/>
+  <text class="t" x="284" y="67" text-anchor="middle">filter_whitelist</text>
+  <text class="s" x="284" y="87" text-anchor="middle">approved ∩ Zoo</text>
+  <rect class="box" x="388" y="40" width="160" height="64" rx="5"/>
+  <text class="t" x="468" y="67" text-anchor="middle">download bundle</text>
+  <text class="s" x="468" y="87" text-anchor="middle">monai.bundle</text>
+  <rect class="box acc" x="572" y="40" width="160" height="64" rx="5"/>
+  <text class="t" x="652" y="67" text-anchor="middle">generate_spec</text>
+  <text class="s" x="652" y="87" text-anchor="middle">spec_fragment()</text>
+  <rect class="box" x="756" y="40" width="160" height="64" rx="5"/>
+  <text class="t" x="836" y="67" text-anchor="middle">is_changed</text>
+  <text class="s" x="836" y="87" text-anchor="middle">spec ≠ file on disk</text>
+  <rect class="box" x="940" y="40" width="160" height="64" rx="5"/>
+  <text class="t" x="1020" y="67" text-anchor="middle">Open PR</text>
+  <text class="s" x="1020" y="87" text-anchor="middle">monai-spec-sync</text>
+  <path class="ln" d="M180,72 H202" marker-end="url(#m2)"/>
+  <path class="ln" d="M364,72 H386" marker-end="url(#m2)"/>
+  <path class="ln" d="M548,72 H570" marker-end="url(#m2)"/>
+  <path class="ln" d="M732,72 H754" marker-end="url(#m2)"/>
+  <path class="ln" d="M916,72 H938" marker-end="url(#m2)"/>
+
+  <path class="ln" d="M1020,104 V130 H468 V148" marker-end="url(#m2)"/>
+  <text class="l" x="744" y="124" text-anchor="middle">then</text>
+  <rect class="box" x="388" y="150" width="160" height="56" rx="5"/>
+  <text class="t" x="468" y="173" text-anchor="middle">triage</text>
+  <text class="s" x="468" y="192" text-anchor="middle">needs a decision?</text>
+  <rect class="box dash" x="572" y="150" width="160" height="56" rx="5"/>
+  <text class="t" x="652" y="173" text-anchor="middle">Triage issue</text>
+  <text class="s" x="652" y="192" text-anchor="middle">S4 · type Task</text>
+  <path class="ln" d="M548,178 H570" marker-end="url(#m2)"/>
+  <text class="l" x="559" y="170" text-anchor="middle">yes</text>
+</svg>

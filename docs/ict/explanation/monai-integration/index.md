@@ -48,7 +48,8 @@ approved entry says:
 
 This placement is a human decision because bundle metadata does not say which
 body region or technique a model belongs to. Models reviewed and rejected go
-under `declined:` with a reason, so they are not raised again. A triage report
+under `declined:` with a reason, and are not raised again unless the Zoo
+publishes a newer version than the one declined. A triage report
 (`python -m scripts.monai_specs triage`) lists new Zoo bundles awaiting a
 decision, declined models whose version has moved on, and approved models that
 have been withdrawn from the Zoo.
@@ -86,6 +87,13 @@ The spec is written only when it differs from the one already in the repo, so
 a run that changes nothing produces no commit. If a model's placement changes,
 the spec at the old path is deleted, so one model never ships as two images.
 
+![The MONAI sync steps. fetch_available lists the Zoo, filter_whitelist keeps the approved models that are in the Zoo, and for each one the bundle is downloaded, generate_spec builds the spec using spec_fragment(), and is_changed compares it with the file on disk. Changed specs go into a pull request on the monai-spec-sync branch. Then triage runs, and opens a triage issue only if some models need a decision.](sync-steps.svg)
+
+*Each run lists the Zoo and filters it once, then downloads, generates and
+compares a spec for each approved model. Changed specs go into a single pull
+request. Triage runs last, and opens an issue only when a model needs a human
+decision.*
+
 ### 3. The release workflow builds it like any other spec
 
 The release workflow does not need a special path for MONAI specs. It
@@ -93,15 +101,15 @@ recognises a MONAI spec by its `projectmonai/monai` base image, runs
 `python -m scripts.monai_specs fetch-resources` to download the full bundle
 (weights included) at the version recorded in the spec, and passes the bundle
 to `pydra2app make` with `--resources-dir`. The bundle is copied into the image
-at `/monai-bundles/<model>`. From there the image is published to GHCR and
-listed in the release catalogue alongside the other pipelines. See the
+at `/monai-bundles/<model>`. When a release is tagged, the image is pushed to
+GHCR and listed in the release catalogue alongside the other pipelines. See the
 [release process](../../developers/explanation/release-process.md) for the
 general flow.
 
 ![The release.yml job graph. validate-catalogue runs first, then discover-specs finds every spec, removes excluded ones, validates metadata and plans which images need building. One build-and-deploy job runs per planned spec: it fetches the MONAI bundle (MONAI specs only), builds the image with pydra2app, extracts the XNAT command JSON and generates docs, and on tags pushes the image to ghcr.io and records a release entry. On tags, publish-catalogue publishes the GitHub Release and publish-docs triggers the AIS site rebuild. build-docs updates the docs branch on pushes to main.](release-jobs.svg)
 
-*Pull requests and branch pushes build every planned image but publish
-nothing. Only a tag push publishes images and the release catalogue. The
+*Pull requests and branch pushes build every planned image but push none of
+them. Only a tag push publishes images and the release catalogue. The
 highlighted step is the only one specific to MONAI.*
 
 ### 4. At run time the task runs the bundle
@@ -141,9 +149,11 @@ URL to use. CI downloads the bundle with MONAI's own tooling and supplies it as
 a local directory instead.
 
 **Base image and package versions are pinned.** The base image tag is part of
-the spec that the release workflow checks to decide whether to rebuild. Pinning
-it means a new MONAI release changes the spec and triggers a rebuild, rather
-than silently changing what a published image contains.
+the spec, and release planning compares each spec with the published image.
+With a floating tag such as `latest`, a new MONAI release would change what an
+image contains while the spec stayed the same. With a pinned tag, moving to a
+new MONAI release is an explicit spec change that goes through review and
+release planning like any other.
 
 **Generation is automated, publication is not.** Generated specs are reviewed
 in a pull request before they merge. Because a merged spec ships with the next
@@ -166,17 +176,20 @@ image, so the conversion happens automatically when the command runs.
 CUDA device is visible inside the container, pydra-compose-monai switches the
 model to the CPU, so the pipeline still runs, but much more slowly. Memory needs
 vary by model and input size. For example, `wholeBody_ct_segmentation` runs its
-1.5 mm high-resolution model, which needs roughly 29 GB of GPU memory for a
-300-slice CT. Check a model's Zoo page for its requirements before you enable
-it, and make sure GPU jobs are scheduled onto nodes that have enough memory.
+1.5 mm high-resolution model. Its documentation puts that at about 27 GB of GPU
+memory for a 300-slice CT, and its own benchmark of a larger 397-slice scan used
+about 29 GB. Running on the CPU instead needs a similar amount of system RAM
+(about 26 GB in the same benchmark). Check a model's Zoo page for its
+requirements before you enable it, and make sure jobs are scheduled onto nodes
+that have enough memory.
 
 **Disk and bandwidth for large images.** The `projectmonai/monai` base image
 includes PyTorch and CUDA libraries, and the model weights are added on top, so
 MONAI images are much larger than most AIS pipeline images. Allow for this when
 pulling from GHCR and when sizing image storage on compute nodes.
 
-**Outputs.** Results are stored under `monai/<model>/<output>` on the session,
-for example `monai/wholeBody_ct_segmentation/pred`, so stored outputs say which
+**Outputs.** Each output is written to the path `monai/<model>/<output>`, for
+example `monai/wholeBody_ct_segmentation/pred`, so stored outputs say which
 Zoo model produced them.
 
 ## Current limitations
@@ -186,16 +199,21 @@ Zoo model produced them.
   ([#498](https://github.com/Australian-Imaging-Service/pipelines/issues/498)).
   The images build and are released, but treat them as untested until that
   work is complete.
+- **New models are not picked up automatically yet.** The weekly sync is
+  paused until that end-to-end run has been done, so no new generated spec is
+  merged before one has been tested. It can still be run by hand.
 - **No run-time parameters.** pydra-compose-monai does not yet expose bundle
   settings as command parameters, so each model runs with its bundle's
   defaults. For example, `wholeBody_ct_segmentation` cannot be switched to its
   lower-memory 3 mm model from XNAT.
-- **Single-image models only.** The generator maps a bundle's declared inputs
-  directly onto XNAT scans. Models that expect pre-processed or combined input,
-  such as BraTS, which takes one co-registered, skull-stripped 4-channel MRI,
-  need a hand-written preprocessing step and are not generated.
+- **Inputs must map directly onto scans.** The generator maps each of a
+  bundle's declared inputs directly onto an XNAT scan. Models that expect
+  pre-processed or combined input, such as BraTS, which takes one co-registered,
+  skull-stripped 4-channel MRI, need a hand-written preprocessing step and are
+  not generated.
 - **Name change after 26.11.0.** The 26.11.0 release published the whole-body
   CT model under the Zoo name, as the image `wholebody_ct_segmentation` with the
-  command `wholeBody_ct_segmentation`. Later releases publish it as
-  `human.whole-body.ct.monai-segmentation`, and the old image is not updated
-  again. A node that enabled the old command needs to disable it by hand.
+  command `wholeBody_ct_segmentation`. From the next release it is published
+  as `human.whole-body.ct.monai-segmentation`, and the old image is not
+  updated again. A node that enabled the old command needs to disable it by
+  hand.
