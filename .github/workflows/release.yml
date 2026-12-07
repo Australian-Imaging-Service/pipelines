@@ -385,7 +385,7 @@ jobs:
           owner: ${{ github.repository_owner }}
       - name: Trigger external docs rebuild
         run: >
-          gh workflow run 'github pages' -f hugo_update_mod="github.com/${GITHUB_REPOSITORY}@docs" --ref master
+          gh workflow run hugo.yaml -f hugo_update_mod="github.com/${GITHUB_REPOSITORY}@docs" --ref main
 
         env:
           GH_REPO: Australian-Imaging-Service/Australian-Imaging-Service.github.io
