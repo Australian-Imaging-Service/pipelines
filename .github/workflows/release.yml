@@ -164,6 +164,8 @@ jobs:
       contents: read
       packages: write
     strategy:
+      # Let every spec finish building so one failure doesn't hide others.
+      fail-fast: false
       matrix:
         # Every spec under specs/ except those in EXCLUDED (see discover-specs),
         # filtered by plan-builds down to new and version-incremented pipelines.
@@ -385,7 +387,7 @@ jobs:
           owner: ${{ github.repository_owner }}
       - name: Trigger external docs rebuild
         run: >
-          gh workflow run hugo.yaml -f hugo_update_mod="github.com/${GITHUB_REPOSITORY}@docs" --ref main
+          gh workflow run 'github pages' -f hugo_update_mod="github.com/${GITHUB_REPOSITORY}@docs" --ref master
 
         env:
           GH_REPO: Australian-Imaging-Service/Australian-Imaging-Service.github.io
