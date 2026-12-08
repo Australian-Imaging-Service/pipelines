@@ -1,7 +1,7 @@
 schema_version: '2.0'
 license: apache-2.0
 title: PHI-Finder
-version: 0.1.20-post1
+version: 0.1.20-post2
 publication:
   kind: wrapper
   upstream:
