@@ -1,7 +1,7 @@
 schema_version: '2.0'
 license: apache-2.0
 title: PHI-Finder
-version: &package_version "0.1.20"
+version: 0.1.20-post1
 publication:
   kind: wrapper
   upstream:
@@ -14,23 +14,20 @@ authors:
     email: tom.g.close@gmail.com
 docs:
   description: >-
-    PHI-Finder is a tool for de-identifying DICOM files. It uses Tesseract OCR to
-    extract text from images and then applies a set of rules to identify and remove
-    sensitive information. The tool is designed to be easy to use and can be run
-    from the command line or as part of a larger pipeline.
+    PHI-Finder is a tool for de-identifying DICOM files. It uses Tesseract OCR to extract text from images and then applies a set of rules to identify and remove sensitive information. The tool is designed to be easy to use and can be run from the command line or as part of a larger pipeline.
   info_url: https://github.com/Australian-Imaging-Service/phi-finder
 packages:
   system:
-    - libglib2.0-0 
-    - libgl1  
-    - poppler-utils 
+    - libglib2.0-0
+    - libgl1
+    - poppler-utils
     - ghostscript
     - qpdf
     - g++
   conda:
     tesseract: 5.5.0
   pip:
-    phi-finder: *package_version
+    phi-finder: 0.1.20
     torch:
     thinc:
 commands:
