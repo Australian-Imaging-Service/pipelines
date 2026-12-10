@@ -247,8 +247,8 @@ def build_metadata(entry, repository, commit, spec_dir):
     elif publication["kind"] == "wrapper":
         upstream = publication["upstream"]
         publication_description = (
-            f'<p>XNAT wrapper for <a href="{html.escape(upstream["url"], quote=True)}">'
-            f"{html.escape(upstream['title'])}</a>.</p>"
+            f'<p>Pipeline that wraps <a href="{html.escape(upstream["url"], quote=True)}">'
+            f"{html.escape(upstream['title'])}</a> for the XNAT Container Service.</p>"
         )
         manifest["publication"] = publication
     else:
