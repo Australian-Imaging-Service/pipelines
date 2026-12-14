@@ -139,10 +139,10 @@ jobs:
           echo "specs=$specs" >> "$GITHUB_OUTPUT"
           echo "has-builds=$(jq -r '.build | length > 0' release-plan.json)" \
             >> "$GITHUB_OUTPUT"
-      - name: Validate Zenodo Sandbox release metadata
+      - name: Validate Zenodo release metadata
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
-          ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
         run: |
           python -m scripts.zenodo validate \
             --inventory release-inventory.json \
@@ -301,10 +301,10 @@ jobs:
           python -m scripts.release_catalogue record \
             --inventory release-inventory.json --spec "$SPEC" \
             --commands-dir xnat_commands --output-dir release-entry
-      - name: Prepare Zenodo Sandbox draft
+      - name: Prepare Zenodo draft
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
-          ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
         run: |
           python -m scripts.zenodo prepare-entry \
             --entry release-entry/entry.json \
@@ -455,9 +455,9 @@ jobs:
           name: pipeline-release-catalogue
           path: release-assets/
           if-no-files-found: error
-      - name: Prepare Zenodo Sandbox release drafts
+      - name: Prepare Zenodo release drafts
         env:
-          ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
         run: |
           python -m scripts.zenodo prepare \
             --catalogue release-assets/pipeline-release.json --previous previous \
@@ -468,9 +468,9 @@ jobs:
           python -m scripts.release_catalogue publish \
             --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" \
             --commit "$SOURCE_COMMIT" --assets-dir release-assets
-      - name: Publish Zenodo Sandbox references
+      - name: Publish Zenodo references
         env:
-          ZENODO_SANDBOX_TOKEN: ${{ secrets.ZENODO_SANDBOX_TOKEN }}
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
         run: |
           python -m scripts.zenodo publish \
             --catalogue release-assets/pipeline-release.json --previous previous \

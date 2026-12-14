@@ -51,15 +51,15 @@ def test_release_gating_permissions_and_queue(jobs):
         assert "startsWith(github.ref, 'refs/tags/')" in condition
     names = [item.get("name") for item in publisher["steps"]]
     assert (
-        names.index("Prepare Zenodo Sandbox release drafts")
+        names.index("Prepare Zenodo release drafts")
         < names.index("Publish complete GitHub Release")
-        < names.index("Publish Zenodo Sandbox references")
+        < names.index("Publish Zenodo references")
     )
     assert (
         "startsWith(github.ref, 'refs/tags/')"
-        in step(jobs["build-and-deploy"], "Prepare Zenodo Sandbox draft")["if"]
+        in step(jobs["build-and-deploy"], "Prepare Zenodo draft")["if"]
     )
-    preflight = step(jobs["discover-specs"], "Validate Zenodo Sandbox release metadata")
+    preflight = step(jobs["discover-specs"], "Validate Zenodo release metadata")
     assert "startsWith(github.ref, 'refs/tags/')" in preflight["if"]
     assert "--inventory release-inventory.json" in preflight["run"]
     assert publisher["permissions"]["contents"] == "write"
