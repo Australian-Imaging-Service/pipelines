@@ -29,7 +29,7 @@ class FakeZenodo:
                 "metadata": copy.deepcopy(body["metadata"]),
             }
             record["metadata"]["prereserve_doi"] = {
-                "doi": f"10.5072/zenodo.{record['id']}"
+                "doi": f"10.5281/zenodo.{record['id']}"
             }
             record["links"] = {"bucket": f"{zenodo.API}/files/{record['id']}"}
             self.records.append(record)
@@ -104,7 +104,7 @@ def entry():
 def test_dry_run_without_token_checks_only_selected_specs(
     spec_dir, tmp_path, monkeypatch, capsys
 ):
-    monkeypatch.delenv("ZENODO_SANDBOX_TOKEN", raising=False)
+    monkeypatch.delenv("ZENODO_TOKEN", raising=False)
     selected = tmp_path / "selected-specs.txt"
     selected.write_text("quality-control/example\n")
     (spec_dir / "excluded.yaml").write_text("title: No licence\n")
@@ -295,12 +295,12 @@ def test_rejects_duplicate_concepts(spec_dir, entry):
         zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
 
 
-def test_client_refuses_non_sandbox_urls_and_missing_token():
+def test_client_refuses_non_zenodo_urls_and_missing_token():
     with pytest.raises(zenodo.ZenodoError, match="TOKEN"):
         zenodo.Client("")
-    with pytest.raises(zenodo.ZenodoError, match="outside Zenodo Sandbox"):
+    with pytest.raises(zenodo.ZenodoError, match="outside Zenodo API"):
         zenodo.Client("unused").json(
-            "GET", "https://zenodo.org/api/deposit/depositions"
+            "GET", "https://sandbox.zenodo.org/api/deposit/depositions"
         )
 
 

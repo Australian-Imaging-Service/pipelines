@@ -155,12 +155,13 @@ The selected token must be able to read all selected packages; the build job als
 needs permission to push them. Downloading private release assets requires GitHub
 authentication in addition to any GHCR credentials.
 
-## Zenodo Sandbox references
+## Zenodo references
 
-Tag releases create a Zenodo Sandbox reference for each new pipeline version.
-Sandbox issues **test DOIs**, not production references. Set the repository secret
-`ZENODO_SANDBOX_TOKEN` to a Sandbox account token with `deposit:write` and
-`deposit:actions` scopes. Do not use a production Zenodo token.
+Tag releases create a Zenodo reference with a DOI for each new pipeline version.
+Published records and DOIs are permanent and cannot be deleted, so check spec
+metadata before tagging. Set the repository secret `ZENODO_TOKEN` to a token
+from the shared AIS Zenodo account with `deposit:write` and `deposit:actions`
+scopes.
 
 Every selected spec must explicitly declare a top-level `license` accepted by
 Zenodo, plus a title, version, author names, and `docs.description`. The
@@ -188,7 +189,7 @@ publication:
 Each record contains the spec and release metadata linking to the exact source
 commit and digest-pinned image. The build jobs create drafts; the catalogue job
 prepares any missing drafts, publishes the GitHub release, then publishes the
-Sandbox records. It logs the test DOI for each newly referenced version.
+Zenodo records. It logs the DOI for each newly referenced version.
 Existing versions are reused and mismatched records fail rather than overwrite.
 When Zenodo returns a legacy licence alias, retries compare it using a pinned,
 checksum-verified copy of Zenodo's published alias mapping fetched from GitHub.
@@ -198,4 +199,4 @@ assuming the licences are equivalent.
 Zenodo publication follows GitHub publication, so it is not atomic with the
 release: a Zenodo failure can leave a published GitHub release without all its
 references. Correct the failure and rerun the release workflow. An unfinished
-or conflicting Zenodo draft must be inspected in Sandbox before retrying.
+or conflicting Zenodo draft must be inspected in Zenodo before retrying.
