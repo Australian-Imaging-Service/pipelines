@@ -16,7 +16,10 @@ import yaml
 
 from scripts.release_catalogue import commit_sha, repository_name, spec_name
 
-API = "https://sandbox.zenodo.org/api"
+API = "https://zenodo.org/api"
+API_HOST = "zenodo.org"
+RECORDS_URL = "https://zenodo.org/records"
+DOI_PREFIX = "10.5281/"
 LICENSE_MAP_URL = (
     "https://raw.githubusercontent.com/zenodo/zenodo/"
     "df5a28e95cd71712f98b9a73ce0c7387cbf75bdf/"
@@ -75,7 +78,7 @@ def licenses_match(actual, expected):
 
 class Client:
     def __init__(self, token):
-        require(bool(token), "ZENODO_SANDBOX_TOKEN is required")
+        require(bool(token), "ZENODO_TOKEN is required")
         self.token = token
         self.opener = build_opener(NoRedirect())
 
@@ -83,9 +86,9 @@ class Client:
         parsed = urlsplit(url)
         require(
             parsed.scheme == "https"
-            and parsed.netloc == "sandbox.zenodo.org"
+            and parsed.netloc == API_HOST
             and parsed.path.startswith("/api/"),
-            "Refusing request outside Zenodo Sandbox API",
+            "Refusing request outside Zenodo API",
         )
         headers = {
             "Authorization": f"Bearer {self.token}",
@@ -434,7 +437,7 @@ def process(args):
     if args.action == "validate-specs":
         validate_selected_specs(args.selected_specs, args.spec_dir)
         return
-    client = Client(os.environ.get("ZENODO_SANDBOX_TOKEN"))
+    client = Client(os.environ.get("ZENODO_TOKEN"))
     if args.action == "validate":
         inventory = json.loads(Path(args.inventory).read_text())
         for item in inventory["pipelines"]:
@@ -447,7 +450,7 @@ def process(args):
         require(bool(args.entry), "Entry file is required")
         entry = json.loads(Path(args.entry).read_text())
         deposit = prepare(client, entry, args.repository, args.commit, args.spec_dir)
-        print(f"{entry['id']} {entry['version']}: Zenodo Sandbox draft {deposit['id']}")
+        print(f"{entry['id']} {entry['version']}: Zenodo draft {deposit['id']}")
         return
     require(
         bool(args.catalogue and args.previous),
@@ -474,17 +477,15 @@ def process(args):
                 "prereserve_doi", {}
             ).get("doi")
             require(
-                isinstance(doi, str) and doi.startswith("10.5072/"),
-                f"Sandbox did not return a test DOI for {entry['id']}",
+                isinstance(doi, str) and doi.startswith(DOI_PREFIX),
+                f"Zenodo did not return a DOI for {entry['id']}",
             )
             print(
-                f"{entry['id']} {entry['version']}: {doi} (Sandbox test DOI), "
-                f"https://sandbox.zenodo.org/records/{deposit['id']}"
+                f"{entry['id']} {entry['version']}: {doi}, "
+                f"{RECORDS_URL}/{deposit['id']}"
             )
         else:
-            print(
-                f"{entry['id']} {entry['version']}: Zenodo Sandbox draft {deposit['id']}"
-            )
+            print(f"{entry['id']} {entry['version']}: Zenodo draft {deposit['id']}")
 
 
 def main():
@@ -510,7 +511,7 @@ def main():
     try:
         process(args)
     except ZenodoError as exc:
-        print(f"Zenodo Sandbox: {exc}", file=sys.stderr)
+        print(f"Zenodo: {exc}", file=sys.stderr)
         return 1
     return 0
 
