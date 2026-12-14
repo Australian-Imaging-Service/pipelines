@@ -187,7 +187,8 @@ def test_rejects_missing_licence_and_changed_published_content(spec_dir, entry):
                     "url": "https://example.org/tool",
                 },
             },
-            'XNAT wrapper for <a href="https://example.org/tool">External tool</a>.',
+            'Pipeline that wraps <a href="https://example.org/tool">External tool</a>'
+            " for the XNAT Container Service.",
             {
                 "identifier": "https://example.org/tool",
                 "relation": "isDerivedFrom",
