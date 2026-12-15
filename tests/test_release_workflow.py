@@ -21,6 +21,11 @@ def step(job, name):
     return next(item for item in job["steps"] if item.get("name") == name)
 
 
+def test_uat_tags_do_not_trigger_production_release():
+    workflow = yaml.safe_load(WORKFLOW.read_text())
+    assert workflow[True]["push"]["tags"] == ["*", "!uat-*"]
+
+
 def test_release_gating_permissions_and_queue(jobs):
     assert (
         jobs["build-and-deploy"]["if"]
