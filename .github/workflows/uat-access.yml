@@ -1,0 +1,62 @@
+name: Check UAT runner access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-access:
+    runs-on: ubuntu-24.04
+    environment: uat
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check UAT authentication and Container Service access
+        env:
+          XNAT_HOST: https://xnat.dev.uat.ais.sydney.edu.au
+          XNAT_USER: ${{ secrets.XNAT_UAT_USER }}
+          XNAT_PASS: ${{ secrets.XNAT_UAT_PASS }}
+        run: |
+          python - <<'PY'
+          import base64
+          import json
+          import os
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  raise RuntimeError("XNAT redirected the request; refusing to forward credentials")
+
+          user, password = os.environ["XNAT_USER"], os.environ["XNAT_PASS"]
+          if not user or not password:
+              raise RuntimeError("Set XNAT_UAT_USER and XNAT_UAT_PASS in the uat environment")
+          credentials = base64.b64encode(f"{user}:{password}".encode()).decode()
+          request = Request(
+              os.environ["XNAT_HOST"] + "/xapi/commands",
+              headers={"Authorization": f"Basic {credentials}", "Accept": "application/json"},
+          )
+          with build_opener(NoRedirect()).open(request, timeout=30) as response:
+              commands = json.load(response)
+          if not isinstance(commands, list):
+              raise RuntimeError("XNAT did not return a Container Service command list")
+          print("UAT authentication and Container Service command-list access succeeded")
+          PY
+      - name: Check GHCR connectivity
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+            --output /dev/null --write-out '%{http_code}' https://ghcr.io/v2/)
+          if [ "$status" != 200 ] && [ "$status" != 401 ]; then
+            echo "GHCR connectivity check failed: HTTP $status" >&2
+            exit 1
+          fi
+          echo "GHCR is reachable"
+      - name: Report runner resources
+        run: |
+          df -h /
+          free -h
+          docker info --format 'Docker server: {{.ServerVersion}}'
