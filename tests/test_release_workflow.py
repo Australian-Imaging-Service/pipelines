@@ -95,6 +95,22 @@ def test_inventory_is_shared_with_builds_and_publication(jobs):
     )
 
 
+def test_command_json_validation_runs_before_upload_and_push(jobs):
+    build = jobs["build-and-deploy"]
+    names = [item.get("name") for item in build["steps"]]
+    assert (
+        names.index("Dump XNAT command JSON to file")
+        < names.index("Validate XNAT command JSON")
+        < names.index("Upload XNAT command JSON artifacts")
+        < names.index("Push built Docker image")
+    )
+    validation = step(build, "Validate XNAT command JSON")
+    assert "if" not in validation
+    assert validation["env"]["SPEC"] == "${{ matrix.spec }}"
+    assert "validate-commands" in validation["run"]
+    assert '--spec "$SPEC" --commands-dir xnat_commands' in validation["run"]
+
+
 def test_zenodo_metadata_dry_run_precedes_registry_planning(jobs):
     discover = jobs["discover-specs"]
     names = [item.get("name") for item in discover["steps"]]

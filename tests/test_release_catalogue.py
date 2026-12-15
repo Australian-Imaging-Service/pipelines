@@ -100,6 +100,43 @@ def catalogue(work, pipelines, monkeypatch, tag="v1"):
 
 
 @pytest.mark.parametrize(
+    "failure", [None, "invalid-json", "wrong-image", "wrong-name", "missing", "extra"]
+)
+def test_validate_commands_cli(work, monkeypatch, capsys, failure):
+    pipeline = item()
+    inventory_path = inventory(work, [pipeline])
+    command_dir = commands(work / "commands", pipeline)
+    command_path = command_dir / "run.json"
+    if failure == "invalid-json":
+        command_path.write_text("{")
+    elif failure == "wrong-image":
+        write(command_path, {"name": "mri.test.run", "image": "ghcr.io/other/app:1"})
+    elif failure == "wrong-name":
+        write(command_path, {"name": "other", "image": pipeline["image_tag"]})
+    elif failure == "missing":
+        command_path.unlink()
+    elif failure == "extra":
+        write(command_dir / "extra.json", {})
+    monkeypatch.setattr(
+        rc, "inspect_image", lambda *_: pytest.fail("Must not query the registry")
+    )
+    result = rc.main(
+        [
+            "validate-commands",
+            "--inventory",
+            str(inventory_path),
+            "--spec",
+            pipeline["spec"],
+            "--commands-dir",
+            str(command_dir),
+        ]
+    )
+    assert result == (0 if failure is None else 1)
+    if failure is not None:
+        assert "release-catalogue:" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
     "value",
     [
         {"build": []},
@@ -639,9 +676,9 @@ def test_published_release_with_unexpected_assets_never_modified(work, monkeypat
 
 def test_reject_url_provenance(work, monkeypatch):
     directory, value = catalogue(work, [item()], monkeypatch)
-    value["pipelines"][0]["commands"][0][
-        "url"
-    ] = "https://github.com/other/repo/releases/download/v1/command.json"
+    value["pipelines"][0]["commands"][0]["url"] = (
+        "https://github.com/other/repo/releases/download/v1/command.json"
+    )
     with pytest.raises(rc.CatalogueError, match="provenance"):
         rc.validate_catalogue(value, directory)
 

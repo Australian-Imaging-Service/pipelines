@@ -264,6 +264,13 @@ jobs:
           while IFS= read -r command; do
             docker cp "$container:/xnat_commands/$command.json" "./xnat_commands/$command.json"
           done < <(jq -r '.[]' <<< "$COMMAND_NAMES_JSON")
+      - name: Validate XNAT command JSON
+        env:
+          SPEC: ${{ matrix.spec }}
+        run: |
+          python -m scripts.release_catalogue validate-commands \
+            --inventory release-inventory.json \
+            --spec "$SPEC" --commands-dir xnat_commands
       - name: Upload XNAT command JSON artifacts
         uses: actions/upload-artifact@v4
         with:

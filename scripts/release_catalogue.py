@@ -357,19 +357,32 @@ def command_document(path, item, name, pinned, allow_tag=False):
     return value
 
 
-def materialize(item, commands_dir, output_dir, pinned=None):
-    pinned = pinned or inspect_image(item["image_tag"])
-    entry = {key: value for key, value in item.items() if key != "commands"}
-    entry.update(image=pinned, commands=[])
+def command_documents(item, commands_dir, pinned, allow_tag=False):
     names = {f"{name}.json" for name in item["commands"]}
     require(
         {path.name for path in Path(commands_dir).iterdir()} == names,
         f"Missing or unexpected command files for {item['spec']}",
     )
-    for name in sorted(item["commands"]):
-        value = command_document(
-            Path(commands_dir) / f"{name}.json", item, name, pinned, allow_tag=True
+    return {
+        name: command_document(
+            Path(commands_dir) / f"{name}.json", item, name, pinned, allow_tag=allow_tag
         )
+        for name in sorted(item["commands"])
+    }
+
+
+def validate_commands(args):
+    item = selected(args.inventory, args.spec)
+    command_documents(item, args.commands_dir, item["image_tag"])
+
+
+def materialize(item, commands_dir, output_dir, pinned=None):
+    pinned = pinned or inspect_image(item["image_tag"])
+    entry = {key: value for key, value in item.items() if key != "commands"}
+    entry.update(image=pinned, commands=[])
+    documents = command_documents(item, commands_dir, pinned, allow_tag=True)
+    for name in sorted(item["commands"]):
+        value = documents[name]
         value["image"] = pinned
         data = json_bytes(value)
         asset = asset_name(item["id"], name)
@@ -946,6 +959,7 @@ def parser():
     options = {
         "inventory": ["plan", "spec-root", "spec-dir", "output"],
         "image-env": ["inventory", "spec", "output"],
+        "validate-commands": ["inventory", "spec", "commands-dir"],
         "record": ["inventory", "spec", "commands-dir", "output-dir"],
         "previous": ["repository", "tag", "output-dir"],
         "assemble": [
@@ -963,6 +977,7 @@ def parser():
     handlers = {
         "inventory": inventory,
         "image-env": image_env,
+        "validate-commands": validate_commands,
         "record": record,
         "previous": previous,
         "assemble": assemble,
