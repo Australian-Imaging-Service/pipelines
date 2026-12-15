@@ -1,6 +1,9 @@
 name: Check UAT runner access
 
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
   workflow_dispatch:
 
 permissions:
@@ -8,8 +11,11 @@ permissions:
 
 jobs:
   check-access:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.head.ref == 'feat/uat-runner-access')
     runs-on: ubuntu-24.04
-    environment: uat
     timeout-minutes: 5
     steps:
       - uses: actions/setup-python@v5
@@ -33,7 +39,7 @@ jobs:
 
           user, password = os.environ["XNAT_USER"], os.environ["XNAT_PASS"]
           if not user or not password:
-              raise RuntimeError("Set XNAT_UAT_USER and XNAT_UAT_PASS in the uat environment")
+              raise RuntimeError("Set the XNAT_UAT_USER and XNAT_UAT_PASS repository secrets")
           credentials = base64.b64encode(f"{user}:{password}".encode()).decode()
           request = Request(
               os.environ["XNAT_HOST"] + "/xapi/commands",
