@@ -2,7 +2,7 @@ name: Make release
 on:
   push:
     branches: [main, develop]
-    tags: ['*']
+    tags: ['*', '!uat-*']
   pull_request:
     branches: [main, develop]
   repository_dispatch: # Allows an external system to trigger a docs rebuild

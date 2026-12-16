@@ -414,6 +414,7 @@ def test_previous_selects_latest_catalogued_stable_release(work, monkeypatch):
         release("v3", [], published="2026-03-01T00:00:00Z"),
         release("v4", [rc.CATALOGUE], draft=True),
         release("v5", [rc.CATALOGUE], prerelease=True),
+        release("uat-mistagged", [rc.CATALOGUE], published="2026-08-01T00:00:00Z"),
         release("current", [rc.CATALOGUE], published="2026-09-01T00:00:00Z"),
     ]
     monkeypatch.setattr(rc, "release_list", lambda _: records)
@@ -437,6 +438,42 @@ def test_previous_bootstrap_empty_only_when_no_catalogue(work, monkeypatch):
     monkeypatch.setattr(rc, "run", lambda *args: "{}")
     with pytest.raises(rc.CatalogueError, match="Malformed"):
         release_list(REPO)
+
+
+def test_previous_uat_selects_only_latest_uat_catalogue(work, monkeypatch):
+    source, value = catalogue(work / "source", [item()], monkeypatch, tag="uat-2")
+    records = [
+        release("uat-1", [rc.CATALOGUE], prerelease=True),
+        release(
+            "uat-2",
+            [path.name for path in source.iterdir()],
+            prerelease=True,
+            published="2026-02-01T00:00:00Z",
+        ),
+        release("v3", [rc.CATALOGUE], published="2026-03-01T00:00:00Z"),
+        release(
+            "other", [rc.CATALOGUE], prerelease=True, published="2026-04-01T00:00:00Z"
+        ),
+        release(
+            "uat-current",
+            [rc.CATALOGUE],
+            prerelease=True,
+            published="2026-05-01T00:00:00Z",
+        ),
+    ]
+    monkeypatch.setattr(rc, "release_list", lambda _: records)
+    downloads = []
+
+    def download(repo, tag, name, directory):
+        downloads.append(tag)
+        shutil.copyfile(source / name, Path(directory) / name)
+
+    monkeypatch.setattr(rc, "download", download)
+    rc.previous_uat(
+        args(repository=REPO, tag="uat-current", output_dir=work / "previous")
+    )
+    assert rc.read_json(work / "previous" / rc.CATALOGUE) == value
+    assert downloads == ["uat-2", "uat-2"]
 
 
 @pytest.mark.parametrize("status", [403, 404])
@@ -510,7 +547,9 @@ class GitHub:
         self.calls.append(command)
         operation = command[2]
         if operation == "create":
-            self.release = release("v2", draft=True)
+            self.release = release(
+                command[3], draft=True, prerelease="--prerelease" in command
+            )
         elif operation == "upload":
             if self.fail_upload:
                 raise rc.CatalogueError("upload failure")
@@ -538,6 +577,47 @@ def test_publish_verifies_before_last_operation_and_is_idempotent(work, monkeypa
     before = list(github.calls)
     rc.publish(publish_args(directory))
     assert github.calls == before
+
+
+def test_publish_uat_is_prerelease_and_does_not_replace_latest(work, monkeypatch):
+    tag = "uat-123"
+    directory, _ = catalogue(work, [item()], monkeypatch, tag=tag)
+    github = GitHub(monkeypatch)
+    options = args(repository=REPO, tag=tag, commit=COMMIT, assets_dir=directory)
+    rc.publish_uat(options)
+    assert "--prerelease" in github.calls[0]
+    assert github.calls[-1][-3:] == (
+        "--draft=false",
+        "--prerelease",
+        "--latest=false",
+    )
+    before = list(github.calls)
+    rc.publish_uat(options)
+    assert github.calls == before
+
+
+def test_publish_uat_rejects_stable_or_incomplete_published_releases(work, monkeypatch):
+    tag = "uat-123"
+    directory, _ = catalogue(work, [item()], monkeypatch, tag=tag)
+    options = args(repository=REPO, tag=tag, commit=COMMIT, assets_dir=directory)
+    github = GitHub(monkeypatch, release(tag))
+    with pytest.raises(rc.CatalogueError, match="channel"):
+        rc.publish_uat(options)
+    assert not github.calls
+    github.release = release(tag, prerelease=True)
+    with pytest.raises(rc.CatalogueError, match="has no catalogue"):
+        rc.publish_uat(options)
+    assert not github.calls
+
+
+def test_publish_uat_requires_uat_tag(work):
+    with pytest.raises(rc.CatalogueError, match="must start with uat-"):
+        rc.publish_uat(publish_args(work))
+
+
+def test_stable_publish_rejects_uat_tag(work):
+    with pytest.raises(rc.CatalogueError, match="cannot be published as stable"):
+        rc.publish(args(repository=REPO, tag="uat-123", commit=COMMIT, assets_dir=work))
 
 
 def test_publish_uses_real_draft_aware_lookup(work, monkeypatch):
@@ -639,9 +719,9 @@ def test_published_release_with_unexpected_assets_never_modified(work, monkeypat
 
 def test_reject_url_provenance(work, monkeypatch):
     directory, value = catalogue(work, [item()], monkeypatch)
-    value["pipelines"][0]["commands"][0][
-        "url"
-    ] = "https://github.com/other/repo/releases/download/v1/command.json"
+    value["pipelines"][0]["commands"][0]["url"] = (
+        "https://github.com/other/repo/releases/download/v1/command.json"
+    )
     with pytest.raises(rc.CatalogueError, match="provenance"):
         rc.validate_catalogue(value, directory)
 

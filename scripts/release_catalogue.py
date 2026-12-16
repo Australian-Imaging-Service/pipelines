@@ -554,13 +554,16 @@ def download(repository, tag, name, directory):
     )
 
 
-def previous(args):
+def previous(args, prerelease=False):
     repository, tag = repository_name(args.repository), tag_name(args.tag)
+    if prerelease:
+        require(tag.startswith("uat-"), "UAT release tag must start with uat-")
     candidates = [
         release
         for release in release_list(repository)
         if not release["draft"]
-        and not release["prerelease"]
+        and release["prerelease"] == prerelease
+        and release["tag_name"].startswith("uat-") == prerelease
         and release["tag_name"] != tag
         and any(asset["name"] == CATALOGUE for asset in release["assets"])
     ]
@@ -583,6 +586,10 @@ def previous(args):
                 download(repository, previous_tag, name, staged)
             validate_catalogue(catalogue, staged, repository, previous_tag)
         install_directory(staged, args.output_dir)
+
+
+def previous_uat(args):
+    previous(args, prerelease=True)
 
 
 def validate_entry(entry, item, directory):
@@ -716,9 +723,7 @@ def assemble(args):
                         for key in ("id", "spec", "version", "image_tag")
                     ) and sorted(
                         command["name"] for command in prior_entry["commands"]
-                    ) == sorted(
-                        item["commands"]
-                    )
+                    ) == sorted(item["commands"])
                 if matches and prior_entry is not None:
                     require(
                         inspect_image(item["image_tag"]) == prior_entry["image"],
@@ -860,12 +865,16 @@ def managed_assets(release):
     }
 
 
-def publish(args):
+def publish(args, prerelease=False):
     repository, tag, commit = (
         repository_name(args.repository),
         tag_name(args.tag),
         commit_sha(args.commit),
     )
+    if prerelease:
+        require(tag.startswith("uat-"), "UAT release tag must start with uat-")
+    else:
+        require(not tag.startswith("uat-"), "UAT tags cannot be published as stable")
     directory = Path(args.assets_dir)
     catalogue = read_json(directory / CATALOGUE)
     expected = validate_catalogue(catalogue, directory, repository, tag, commit) | {
@@ -878,10 +887,14 @@ def publish(args):
     verify_tag_commit(repository, tag, commit)
     release = release_lookup(repository, tag)
     if release is not None:
-        require(not release["prerelease"], "Prereleases are not supported")
+        require(
+            release["prerelease"] == prerelease,
+            "Release channel does not match the requested publication",
+        )
         managed = managed_assets(release)
         if not release["draft"]:
             if CATALOGUE not in managed:
+                require(not prerelease, "Published UAT release has no catalogue")
                 require(
                     managed <= expected,
                     "Published release contains unexpected catalogue assets",
@@ -909,7 +922,7 @@ def publish(args):
                     "Existing draft catalogue differs; refusing to overwrite",
                 )
     else:
-        run(
+        command = [
             "gh",
             "release",
             "create",
@@ -922,14 +935,17 @@ def publish(args):
             commit,
             "--title",
             tag,
-        )
+        ]
+        if prerelease:
+            command.append("--prerelease")
+        run(*command)
     upload_assets(repository, tag, expected, directory)
     release = release_lookup(repository, tag)
     if release is None:
         raise CatalogueError("Release disappeared during draft publication")
     require(
-        release["draft"] and not release["prerelease"],
-        "Release is no longer a stable draft",
+        release["draft"] and release["prerelease"] == prerelease,
+        "Release is no longer a draft on the expected channel",
     )
     require(
         release.get("target_commitish") == commit, "Draft target changed during upload"
@@ -937,7 +953,33 @@ def publish(args):
     verify_release_assets(
         repository, tag, release, expected, directory, directory.parent
     )
-    run("gh", "release", "edit", tag, "--repo", repository, "--draft=false", "--latest")
+    if prerelease:
+        run(
+            "gh",
+            "release",
+            "edit",
+            tag,
+            "--repo",
+            repository,
+            "--draft=false",
+            "--prerelease",
+            "--latest=false",
+        )
+    else:
+        run(
+            "gh",
+            "release",
+            "edit",
+            tag,
+            "--repo",
+            repository,
+            "--draft=false",
+            "--latest",
+        )
+
+
+def publish_uat(args):
+    publish(args, prerelease=True)
 
 
 def parser():
@@ -948,6 +990,7 @@ def parser():
         "image-env": ["inventory", "spec", "output"],
         "record": ["inventory", "spec", "commands-dir", "output-dir"],
         "previous": ["repository", "tag", "output-dir"],
+        "previous-uat": ["repository", "tag", "output-dir"],
         "assemble": [
             "inventory",
             "plan",
@@ -959,14 +1002,17 @@ def parser():
             "output-dir",
         ],
         "publish": ["repository", "tag", "commit", "assets-dir"],
+        "publish-uat": ["repository", "tag", "commit", "assets-dir"],
     }
     handlers = {
         "inventory": inventory,
         "image-env": image_env,
         "record": record,
         "previous": previous,
+        "previous-uat": previous_uat,
         "assemble": assemble,
         "publish": publish,
+        "publish-uat": publish_uat,
     }
     for name, flags in options.items():
         command = commands.add_parser(name)
