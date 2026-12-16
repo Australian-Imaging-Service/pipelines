@@ -4,6 +4,7 @@ import json
 import sys
 
 import pytest
+import yaml
 
 from scripts import zenodo
 
@@ -28,7 +29,7 @@ class FakeZenodo:
                 "metadata": copy.deepcopy(body["metadata"]),
             }
             record["metadata"]["prereserve_doi"] = {
-                "doi": f"10.5072/zenodo.{record['id']}"
+                "doi": f"10.5281/zenodo.{record['id']}"
             }
             record["links"] = {"bucket": f"{zenodo.API}/files/{record['id']}"}
             self.records.append(record)
@@ -103,7 +104,7 @@ def entry():
 def test_dry_run_without_token_checks_only_selected_specs(
     spec_dir, tmp_path, monkeypatch, capsys
 ):
-    monkeypatch.delenv("ZENODO_SANDBOX_TOKEN", raising=False)
+    monkeypatch.delenv("ZENODO_TOKEN", raising=False)
     selected = tmp_path / "selected-specs.txt"
     selected.write_text("quality-control/example\n")
     (spec_dir / "excluded.yaml").write_text("title: No licence\n")
@@ -175,6 +176,115 @@ def test_rejects_missing_licence_and_changed_published_content(spec_dir, entry):
         zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
 
 
+@pytest.mark.parametrize(
+    ("publication", "expected_description", "expected_relation"),
+    [
+        (
+            {
+                "kind": "wrapper",
+                "upstream": {
+                    "title": "External tool",
+                    "url": "https://example.org/tool",
+                },
+            },
+            'Pipeline that wraps <a href="https://example.org/tool">External tool</a>'
+            " for the XNAT Container Service.",
+            {
+                "identifier": "https://example.org/tool",
+                "relation": "isDerivedFrom",
+            },
+        ),
+        (
+            {"kind": "ais-developed"},
+            "AIS-developed pipeline.",
+            None,
+        ),
+    ],
+)
+def test_publication_type_is_rendered_in_zenodo_metadata(
+    spec_dir, entry, publication, expected_description, expected_relation
+):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(
+        spec_path.read_text()
+        + yaml.safe_dump({"publication": publication}, sort_keys=False)
+    )
+
+    _, metadata, files = zenodo.build_metadata(
+        entry, "ais/pipelines", "b" * 40, spec_dir
+    )
+
+    assert expected_description in metadata["description"]
+    if expected_relation:
+        assert expected_relation in metadata["related_identifiers"]
+    else:
+        assert len(metadata["related_identifiers"]) == 1
+    manifest = json.loads(files["release-metadata.json"])
+    assert manifest["publication"] == publication
+
+
+def test_rejects_wrapper_publication_without_upstream(spec_dir, entry):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(spec_path.read_text() + "publication:\n  kind: wrapper\n")
+
+    with pytest.raises(zenodo.ZenodoError, match="requires upstream title and URL"):
+        zenodo.build_metadata(entry, "ais/pipelines", "b" * 40, spec_dir)
+
+
+@pytest.mark.parametrize(
+    "publication",
+    [
+        {"kind": "other"},
+        {"kind": "wrapper", "upstream": {"title": "", "url": "https://example.org"}},
+        {"kind": "wrapper", "upstream": {"title": "Tool", "url": "ftp://example.org"}},
+        {"kind": "wrapper", "upstream": {"title": "Tool", "url": "https://[bad"}},
+        {
+            "kind": "wrapper",
+            "upstream": {"title": "Tool", "url": "https://example.org/a b"},
+        },
+    ],
+)
+def test_rejects_invalid_publication(spec_dir, entry, publication):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(
+        spec_path.read_text() + yaml.safe_dump({"publication": publication})
+    )
+    with pytest.raises(zenodo.ZenodoError, match="publication|upstream URL"):
+        zenodo.build_metadata(entry, "ais/pipelines", "b" * 40, spec_dir)
+
+
+def test_unclassified_spec_retains_existing_metadata(spec_dir, entry):
+    _, metadata, files = zenodo.build_metadata(
+        entry, "ais/pipelines", "b" * 40, spec_dir
+    )
+    assert len(metadata["related_identifiers"]) == 1
+    assert "publication" not in json.loads(files["release-metadata.json"])
+
+
+def test_wrapper_draft_retry_checks_upstream_relation(spec_dir, entry):
+    spec_path = spec_dir / "quality-control/example.yaml"
+    spec_path.write_text(
+        spec_path.read_text()
+        + yaml.safe_dump(
+            {
+                "publication": {
+                    "kind": "wrapper",
+                    "upstream": {"title": "Tool", "url": "https://example.org/tool"},
+                }
+            }
+        )
+    )
+    client = FakeZenodo()
+    draft = zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
+    assert (
+        zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)["id"]
+        == draft["id"]
+    )
+    client.records[0]["metadata"]["related_identifiers"].pop()
+    with pytest.raises(zenodo.ZenodoError, match="draft metadata differs"):
+        zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
+
+
 def test_rejects_duplicate_concepts(spec_dir, entry):
     client = FakeZenodo()
     zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
@@ -186,12 +296,12 @@ def test_rejects_duplicate_concepts(spec_dir, entry):
         zenodo.prepare(client, entry, "ais/pipelines", "b" * 40, spec_dir)
 
 
-def test_client_refuses_non_sandbox_urls_and_missing_token():
+def test_client_refuses_non_zenodo_urls_and_missing_token():
     with pytest.raises(zenodo.ZenodoError, match="TOKEN"):
         zenodo.Client("")
-    with pytest.raises(zenodo.ZenodoError, match="outside Zenodo Sandbox"):
+    with pytest.raises(zenodo.ZenodoError, match="outside Zenodo API"):
         zenodo.Client("unused").json(
-            "GET", "https://zenodo.org/api/deposit/depositions"
+            "GET", "https://sandbox.zenodo.org/api/deposit/depositions"
         )
 
 
