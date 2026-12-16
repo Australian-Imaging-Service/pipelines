@@ -16,7 +16,10 @@ import yaml
 
 from scripts.release_catalogue import commit_sha, repository_name, spec_name
 
-API = "https://sandbox.zenodo.org/api"
+API = "https://zenodo.org/api"
+API_HOST = "zenodo.org"
+RECORDS_URL = "https://zenodo.org/records"
+DOI_PREFIX = "10.5281/"
 LICENSE_MAP_URL = (
     "https://raw.githubusercontent.com/zenodo/zenodo/"
     "df5a28e95cd71712f98b9a73ce0c7387cbf75bdf/"
@@ -75,7 +78,7 @@ def licenses_match(actual, expected):
 
 class Client:
     def __init__(self, token):
-        require(bool(token), "ZENODO_SANDBOX_TOKEN is required")
+        require(bool(token), "ZENODO_TOKEN is required")
         self.token = token
         self.opener = build_opener(NoRedirect())
 
@@ -83,9 +86,9 @@ class Client:
         parsed = urlsplit(url)
         require(
             parsed.scheme == "https"
-            and parsed.netloc == "sandbox.zenodo.org"
+            and parsed.netloc == API_HOST
             and parsed.path.startswith("/api/"),
-            "Refusing request outside Zenodo Sandbox API",
+            "Refusing request outside Zenodo API",
         )
         headers = {
             "Authorization": f"Bearer {self.token}",
@@ -174,6 +177,36 @@ def load_spec_metadata(spec, spec_dir):
         if author.get("affliation"):
             creator["affiliation"] = author["affliation"]
         creators.append(creator)
+
+    publication = data.get("publication")
+    if publication is not None:
+        require(isinstance(publication, dict), f"{spec}: publication must be a mapping")
+        kind = publication.get("kind")
+        require(
+            kind in ("wrapper", "ais-developed"),
+            f"{spec}: publication.kind must be wrapper or ais-developed",
+        )
+        if kind == "wrapper":
+            upstream = publication.get("upstream")
+            require(
+                isinstance(upstream, dict)
+                and isinstance(upstream.get("title"), str)
+                and upstream["title"].strip()
+                and isinstance(upstream.get("url"), str),
+                f"{spec}: wrapper publication requires upstream title and URL",
+            )
+            try:
+                parsed_url = urlsplit(upstream["url"])
+            except ValueError as exc:
+                raise ZenodoError(
+                    f"{spec}: upstream URL must be an http(s) URL"
+                ) from exc
+            require(
+                parsed_url.scheme in ("http", "https")
+                and parsed_url.netloc
+                and not any(c.isspace() for c in upstream["url"]),
+                f"{spec}: upstream URL must be an http(s) URL",
+            )
     return content, data, creators
 
 
@@ -211,11 +244,33 @@ def build_metadata(entry, repository, commit, spec_dir):
         "image": entry["image"],
         "spec_sha256": hashlib.sha256(content).hexdigest(),
     }
+    publication = data.get("publication")
+    if publication is None:
+        publication_description = ""
+    elif publication["kind"] == "wrapper":
+        upstream = publication["upstream"]
+        publication_description = (
+            f'<p>Pipeline that wraps <a href="{html.escape(upstream["url"], quote=True)}">'
+            f"{html.escape(upstream['title'])}</a> for the XNAT Container Service.</p>"
+        )
+        manifest["publication"] = publication
+    else:
+        publication_description = "<p>AIS-developed pipeline.</p>"
+        manifest["publication"] = publication
     description = (
-        f"<p>{html.escape(data['docs']['description'].strip())}</p>"
+        publication_description
+        + f"<p>{html.escape(data['docs']['description'].strip())}</p>"
         f'<p>Source: <a href="{html.escape(source_url, quote=True)}">'
         f"pipeline specification</a>. Image: <code>{html.escape(entry['image'])}</code>.</p>"
     )
+    related_identifiers = [{"identifier": source_url, "relation": "isDocumentedBy"}]
+    if publication is not None and publication["kind"] == "wrapper":
+        related_identifiers.append(
+            {
+                "identifier": publication["upstream"]["url"],
+                "relation": "isDerivedFrom",
+            }
+        )
     metadata = {
         "title": data["title"],
         "upload_type": "software",
@@ -226,9 +281,7 @@ def build_metadata(entry, repository, commit, spec_dir):
         "license": data["license"],
         "keywords": [marker],
         "prereserve_doi": True,
-        "related_identifiers": [
-            {"identifier": source_url, "relation": "isDocumentedBy"}
-        ],
+        "related_identifiers": related_identifiers,
     }
     files = {
         "pipeline-spec.yaml": content,
@@ -302,10 +355,21 @@ def prepare(client, entry, repository, commit, spec_dir):
         creators = deposit["metadata"].get("creators", [])
         actual_license = deposit["metadata"].get("license")
         expected_license = metadata["license"]
+        expected_upstream = metadata["related_identifiers"][1:]
+        actual_related = deposit["metadata"].get("related_identifiers", [])
         require(
             all(deposit["metadata"].get(key) == metadata[key] for key in comparable)
             and licenses_match(actual_license, expected_license)
             and marker in deposit["metadata"].get("keywords", [])
+            and all(
+                any(
+                    isinstance(actual, dict)
+                    and actual.get("identifier") == expected["identifier"]
+                    and actual.get("relation") == expected["relation"]
+                    for actual in actual_related
+                )
+                for expected in expected_upstream
+            )
             and len(creators) == len(metadata["creators"])
             and all(
                 all(actual.get(key) == value for key, value in expected.items())
@@ -373,7 +437,7 @@ def process(args):
     if args.action == "validate-specs":
         validate_selected_specs(args.selected_specs, args.spec_dir)
         return
-    client = Client(os.environ.get("ZENODO_SANDBOX_TOKEN"))
+    client = Client(os.environ.get("ZENODO_TOKEN"))
     if args.action == "validate":
         inventory = json.loads(Path(args.inventory).read_text())
         for item in inventory["pipelines"]:
@@ -386,7 +450,7 @@ def process(args):
         require(bool(args.entry), "Entry file is required")
         entry = json.loads(Path(args.entry).read_text())
         deposit = prepare(client, entry, args.repository, args.commit, args.spec_dir)
-        print(f"{entry['id']} {entry['version']}: Zenodo Sandbox draft {deposit['id']}")
+        print(f"{entry['id']} {entry['version']}: Zenodo draft {deposit['id']}")
         return
     require(
         bool(args.catalogue and args.previous),
@@ -413,17 +477,15 @@ def process(args):
                 "prereserve_doi", {}
             ).get("doi")
             require(
-                isinstance(doi, str) and doi.startswith("10.5072/"),
-                f"Sandbox did not return a test DOI for {entry['id']}",
+                isinstance(doi, str) and doi.startswith(DOI_PREFIX),
+                f"Zenodo did not return a DOI for {entry['id']}",
             )
             print(
-                f"{entry['id']} {entry['version']}: {doi} (Sandbox test DOI), "
-                f"https://sandbox.zenodo.org/records/{deposit['id']}"
+                f"{entry['id']} {entry['version']}: {doi}, "
+                f"{RECORDS_URL}/{deposit['id']}"
             )
         else:
-            print(
-                f"{entry['id']} {entry['version']}: Zenodo Sandbox draft {deposit['id']}"
-            )
+            print(f"{entry['id']} {entry['version']}: Zenodo draft {deposit['id']}")
 
 
 def main():
@@ -449,7 +511,7 @@ def main():
     try:
         process(args)
     except ZenodoError as exc:
-        print(f"Zenodo Sandbox: {exc}", file=sys.stderr)
+        print(f"Zenodo: {exc}", file=sys.stderr)
         return 1
     return 0
 

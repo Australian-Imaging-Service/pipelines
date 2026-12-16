@@ -56,15 +56,15 @@ def test_release_gating_permissions_and_queue(jobs):
         assert "startsWith(github.ref, 'refs/tags/')" in condition
     names = [item.get("name") for item in publisher["steps"]]
     assert (
-        names.index("Prepare Zenodo Sandbox release drafts")
+        names.index("Prepare Zenodo release drafts")
         < names.index("Publish complete GitHub Release")
-        < names.index("Publish Zenodo Sandbox references")
+        < names.index("Publish Zenodo references")
     )
     assert (
         "startsWith(github.ref, 'refs/tags/')"
-        in step(jobs["build-and-deploy"], "Prepare Zenodo Sandbox draft")["if"]
+        in step(jobs["build-and-deploy"], "Prepare Zenodo draft")["if"]
     )
-    preflight = step(jobs["discover-specs"], "Validate Zenodo Sandbox release metadata")
+    preflight = step(jobs["discover-specs"], "Validate Zenodo release metadata")
     assert "startsWith(github.ref, 'refs/tags/')" in preflight["if"]
     assert "--inventory release-inventory.json" in preflight["run"]
     assert publisher["permissions"]["contents"] == "write"
@@ -155,7 +155,7 @@ def test_run_steps_have_valid_bash_syntax(jobs):
                 )
 
 
-@pytest.mark.parametrize("builds", [[], ["human/any-anatomy/any-technique/phi-finder"]])
+@pytest.mark.parametrize("builds", [[], ["utils/deidentify/phi-finder"]])
 def test_planning_shell_hands_off_changed_and_unchanged_candidates(
     jobs, tmp_path, builds
 ):
@@ -177,7 +177,7 @@ def test_planning_shell_hands_off_changed_and_unchanged_candidates(
         executable = fake_bin / name
         executable.write_text("#!/bin/sh\nset -eu\n" + body)
         executable.chmod(0o755)
-    selected = ["human/any-anatomy/any-technique/phi-finder", "human/abdomen/ct/spleen"]
+    selected = ["utils/deidentify/phi-finder", "human/abdomen/ct/spleen"]
     plan = {
         "build": builds,
         "unchanged": [spec for spec in selected if spec not in builds],
