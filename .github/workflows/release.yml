@@ -270,11 +270,13 @@ jobs:
           name: xnat-commands-${{ strategy.job-index }}
           path: ./xnat_commands/*.json
           if-no-files-found: error
-      # Runs 'pydra2app make-docs' against the spec baked into the image itself
-      # (/pydra2app-spec.yaml), using the image's own environment -- so task
-      # inputs/outputs/parameters are always correctly introspected, without
-      # needing every pipeline's task package (e.g. phi-finder) importable on
-      # the CI runner. Mirrors how the XNAT command JSON above is generated.
+      # Runs scripts/make_docs.py (a 'pydra2app make-docs' that loads specs as
+      # XNAT apps, so XNAT-only fields like 'assessor_outputs' are accepted)
+      # against the spec baked into the image itself (/pydra2app-spec.yaml),
+      # using the image's own environment -- so task inputs/outputs/parameters
+      # are always correctly introspected, without needing every pipeline's task
+      # package (e.g. phi-finder) importable on the CI runner. Mirrors how the
+      # XNAT command JSON above is generated.
       - name: Generate pipeline docs from built image
         run: |
           set -euo pipefail
@@ -282,8 +284,9 @@ jobs:
           docker run --rm \
             --entrypoint /bin/bash \
             -v "$PWD/generated-docs:/generated-docs" \
+            -v "$PWD/scripts/make_docs.py:/make_docs.py:ro" \
             "$IMAGE_TAG" \
-            -c "conda run -n pydra2app pydra2app make-docs /pydra2app-spec.yaml /generated-docs --flatten --default-axes medimage --spec-root /"
+            -c "conda run -n pydra2app python /make_docs.py /pydra2app-spec.yaml /generated-docs --flatten --default-axes medimage --spec-root /"
       - name: Upload generated pipeline docs
         uses: actions/upload-artifact@v4
         with:
@@ -345,7 +348,7 @@ jobs:
       # build matrix, but degrades to generic input/output/parameter info for
       # any task whose package isn't installed here on the runner.
       - name: Generate baseline pipeline docs
-        run: pydra2app make-docs ./specs/australian-imaging-service docs/pipelines --flatten --default-axes medimage
+        run: python -m scripts.make_docs ./specs/australian-imaging-service docs/pipelines --flatten --default-axes medimage
       # Overlays docs generated from inside each spec's just-built image (see
       # 'Generate pipeline docs from built image' in build-and-deploy) on top of
       # the baseline -- those have correctly introspected inputs/outputs/
