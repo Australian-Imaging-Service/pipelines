@@ -116,7 +116,19 @@ def SingleParcellation(
 
     if in_fastsurfer_container:
         fastsurfer.inputs.py = "/venv/bin/python"
-        fastsurfer.inputs.executable = "/fastsurfer/run_fastsurfer.sh"
+        # The image-wide FreeSurfer environment (FREESURFER_HOME, PATH, ...) points at the
+        # separate FreeSurfer installed by the spec for the downstream tasks, but FastSurfer's
+        # recon-surf.sh only accepts the FreeSurfer version bundled in the FastSurfer image at
+        # /opt/freesurfer, so point it back there for this task only. The arguments pydra
+        # appends to the executable are passed through as "$@".
+        fastsurfer.inputs.executable = [
+            "/bin/bash",
+            "-c",
+            "export FREESURFER_HOME=/opt/freesurfer FREESURFER=/opt/freesurfer"
+            ' PATH="/opt/freesurfer/bin:$PATH"'
+            ' && exec /fastsurfer/run_fastsurfer.sh "$@"',
+            "run_fastsurfer.sh",  # $0 of the bash -c script
+        ]
     else:
         fastsurfer.inputs.py = "/venv/bin/python"
 
