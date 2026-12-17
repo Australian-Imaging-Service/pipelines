@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 300" width="1270" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">MONAI model integration architecture</title>
+  <desc id="desc">End to end: Model Zoo bundles flow through monai-sync into a generated spec, which release.yml builds into a container image on ghcr.io that XNAT runs. The whitelist gates sync, triage feeds decisions back to the whitelist, and pydra-compose-monai is used at sync time and inside the image.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #b9c6c3; stroke-width: 1.3; }
+    .box.acc { fill: #e2f2ef; stroke: #0b7a6b; }
+    .dash { stroke-dasharray: 5 4; }
+    .t { fill: #16221f; font: 600 13px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .s { fill: #5a6b67; font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .l { fill: #5a6b67; font: 11px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .ln { fill: none; stroke: #5a6b67; stroke-width: 1.4; }
+    .ln.acc { stroke: #0b7a6b; }
+    .mk { fill: #5a6b67; }
+    .mk.acc { fill: #0b7a6b; }
+    .key { fill: #5a6b67; font: 12px system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  </style>
+  <defs>
+    <marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0L10,5L0,10z"/></marker>
+    <marker id="m0a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk acc" d="M0,0L10,5L0,10z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1270" height="300"/>
+
+  <!-- legend -->
+  <rect class="box acc" x="1050" y="20" width="22" height="14" rx="3"/>
+  <text class="key" x="1080" y="31">MONAI-specific</text>
+  <rect class="box dash" x="1050" y="44" width="22" height="14" rx="3"/>
+  <text class="key" x="1080" y="55">Human or conditional step</text>
+
+  <!-- whitelist + triage loop -->
+  <rect class="box acc" x="220" y="20" width="170" height="46" rx="5"/>
+  <text class="t" x="305" y="40" text-anchor="middle">Whitelist</text>
+  <text class="s" x="305" y="56" text-anchor="middle">monai_whitelist.yaml</text>
+  <rect class="box dash" x="440" y="20" width="170" height="46" rx="5"/>
+  <text class="t" x="525" y="40" text-anchor="middle">Triage issue</text>
+  <text class="s" x="525" y="56" text-anchor="middle">new·stale·withdrawn</text>
+  <path class="ln acc" d="M305,66 V108" marker-end="url(#m0a)"/>
+  <text class="l" x="298" y="92" text-anchor="end">approved</text>
+  <path class="ln dash" d="M355,110 V88 H525 V68" marker-end="url(#m0)"/>
+  <text class="l" x="440" y="82" text-anchor="middle">if needed</text>
+  <path class="ln dash" d="M440,43 H392" marker-end="url(#m0)"/>
+  <text class="l" x="415" y="37" text-anchor="middle">decide</text>
+
+  <!-- main row -->
+  <rect class="box" x="20" y="110" width="130" height="64" rx="5"/>
+  <text class="t" x="85" y="137" text-anchor="middle">MONAI Model Zoo</text>
+  <text class="s" x="85" y="157" text-anchor="middle">bundle catalogue</text>
+  <rect class="box acc" x="240" y="110" width="130" height="64" rx="5"/>
+  <text class="t" x="305" y="137" text-anchor="middle">monai-sync.yml</text>
+  <text class="s" x="305" y="157" text-anchor="middle">sync + triage</text>
+  <rect class="box acc" x="460" y="110" width="130" height="64" rx="5"/>
+  <text class="t" x="525" y="137" text-anchor="middle">Generated spec</text>
+  <text class="s" x="525" y="157" text-anchor="middle">monai-&lt;name&gt;.yaml</text>
+  <rect class="box" x="680" y="110" width="130" height="64" rx="5"/>
+  <text class="t" x="745" y="137" text-anchor="middle">release.yml</text>
+  <text class="s" x="745" y="157" text-anchor="middle">plan·build·push</text>
+  <rect class="box" x="900" y="110" width="130" height="64" rx="5"/>
+  <text class="t" x="965" y="137" text-anchor="middle">Container image</text>
+  <text class="s" x="965" y="157" text-anchor="middle">ghcr.io</text>
+  <rect class="box" x="1120" y="110" width="130" height="64" rx="5"/>
+  <text class="t" x="1185" y="137" text-anchor="middle">XNAT</text>
+  <text class="s" x="1185" y="157" text-anchor="middle">runs the bundle</text>
+
+  <path class="ln" d="M150,142 H238" marker-end="url(#m0)"/>
+  <text class="l" x="195" y="134" text-anchor="middle">bundles</text>
+  <path class="ln" d="M370,142 H458" marker-end="url(#m0)"/>
+  <text class="l" x="415" y="134" text-anchor="middle">PR → merge</text>
+  <path class="ln" d="M590,142 H678" marker-end="url(#m0)"/>
+  <text class="l" x="635" y="134" text-anchor="middle">tag push</text>
+  <path class="ln" d="M810,142 H898" marker-end="url(#m0)"/>
+  <text class="l" x="855" y="134" text-anchor="middle">docker push</text>
+  <path class="ln" d="M1030,142 H1118" marker-end="url(#m0)"/>
+  <text class="l" x="1075" y="134" text-anchor="middle">pull + run</text>
+
+  <!-- library bar -->
+  <rect class="box acc" x="240" y="240" width="790" height="44" rx="5"/>
+  <text class="t" x="635" y="259" text-anchor="middle">pydra-compose-monai</text>
+  <text class="s" x="635" y="275" text-anchor="middle">PyPI · used at sync time and inside every MONAI image</text>
+  <path class="ln acc" d="M305,240 V176" marker-end="url(#m0a)"/>
+  <text class="l" x="312" y="214">spec_fragment()</text>
+  <path class="ln acc" d="M965,240 V176" marker-end="url(#m0a)"/>
+  <text class="l" x="972" y="214">MonaiTask (pip-installed)</text>
+</svg>
