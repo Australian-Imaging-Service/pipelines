@@ -12,6 +12,9 @@
 # pipeline ID. `pipeline_name` defaults to the Zoo name in lowercase and hyphens.
 # Set it when that would repeat the directories, e.g. `segmentation` rather than
 # `whole-body-ct-segmentation` under human/whole-body/ct/.
+# `split_channels: true` gives each multi-channel input one source per channel
+# (named from the bundle's channel_def), passed to the bundle as a list in channel
+# order. Set it only for bundles that load such an input from separate files.
 models:
   # Segments 104 structures from a single-channel CT, so it spans anatomy
   # rather than sitting in one -- hence `whole-body` rather than picking a
@@ -36,6 +39,29 @@ models:
       # 0.5.x declares requires_python >=3.10,<3.15 and imports cleanly.
       # NB: trades exact fidelity (the model was validated against 0.4.11) for
       # being runnable at all. Revisit if the bundle is republished.
+      pytorch-ignite: ">=0.5"
+  # Segments brain tumour sub-regions (TC, WT, ET) from four co-registered,
+  # skull-stripped, 1 mm MRIs. Writes a BraTS label map (1 = necrotic core,
+  # 2 = oedema, 4 = enhancing tumour). Inputs must already be preprocessed as
+  # BraTS data is (as FeTS2022 is); clinical scans need a preprocessing
+  # pipeline first. The bundle says it is an example, not for diagnostic use.
+  brats_mri_segmentation:
+    version: "0.5.5"
+    species: human
+    anatomy: neuro
+    technique: mri
+    datatype: anat
+    pipeline_name: brats-segmentation
+    # From the bundle's LICENSE file. Its docs/data_license.txt asks research
+    # users of the BraTS 2018 training data to cite the BraTS papers.
+    license: apache-2.0
+    # The bundle loads its 4-channel `image` from a list of files
+    # [T1c, T1, T2, FLAIR] (LoadImaged stacks them channel-first; there is no
+    # EnsureChannelFirstd), so each channel gets its own source.
+    split_channels: true
+    package_overrides:
+      # Same pytorch-ignite 0.4.11 import failure as wholeBody_ct_segmentation;
+      # inference with 0.5.4 reproduced the reference output exactly.
       pytorch-ignite: ">=0.5"
 # Reviewed and deliberately not published.
 #   reason:     why, for whoever reads the triage report later
