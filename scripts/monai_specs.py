@@ -37,8 +37,12 @@ MONAI_OPERATES_ON = "medimage/session"
 #: randomly-initialised weights and produced plausible but meaningless output.
 #: >=0.2.0 raises FileNotFoundError carrying the bundle path when the bundle
 #: isn't on the host, which is what pydra2app's `can_defer_task` keys on.
+PYDRA_COMPOSE_MONAI_REQ = ">=0.2.0"
 #: >=0.3.0 understands `split_channels` in the inline task (see WhitelistEntry).
-PYDRA_COMPOSE_MONAI_REQ = ">=0.3.0"
+#: Only specs that use it get the higher floor: changing an already-published
+#: spec's packages without a version bump makes `pydra2app plan-builds` mark it
+#: INVALID, which stops the whole release.
+PYDRA_COMPOSE_MONAI_SPLIT_REQ = ">=0.3.0"
 
 #: XNAT holds scans as DICOM, but bundles read NIfTI, so NIfTI sources are
 #: marked convertible and dcm2niix is installed to do the conversion. The MONAI
@@ -444,7 +448,11 @@ class MonaiModels:
         # Optional: a None version installs the package unpinned
         pip: Dict[str, Optional[str]] = dict(self.required_packages(bundle_dir))
         pip.update(entry.package_overrides)
-        pip["pydra-compose-monai"] = PYDRA_COMPOSE_MONAI_REQ
+        pip["pydra-compose-monai"] = (
+            PYDRA_COMPOSE_MONAI_SPLIT_REQ
+            if entry.split_channels
+            else PYDRA_COMPOSE_MONAI_REQ
+        )
 
         # pydra2app already accepts anything convertible to a source's datatype,
         # but saying so in the spec keeps it explicit, and the conversion only

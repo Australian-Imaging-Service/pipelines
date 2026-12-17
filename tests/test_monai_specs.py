@@ -1231,3 +1231,18 @@ def test_generated_split_channels_spec_loads_as_xnatapp(tmp_path, monkeypatch):
     command = image_spec.command()
     assert command.deferred
     assert command.source_names == ["T1c", "T1", "T2", "FLAIR"]
+
+
+def test_split_channels_requirement_only_raised_for_split_specs(tmp_path, monkeypatch):
+    """Only split specs need pydra-compose-monai >=0.3.0. Changing an existing
+    spec's packages without a version bump makes `pydra2app plan-builds` mark it
+    INVALID (already-published version, changed spec), which blocks the release."""
+    import scripts.monai_specs as ms
+
+    monkeypatch.setattr(ms, "spec_fragment", _split_fragment)
+    split = MonaiModels(tmp_path, _brats_whitelist(tmp_path, split_channels=True))
+    spec = split.generate_spec(split.whitelist()[0], bundle_dir=tmp_path / "bundle")
+    assert spec["packages"]["pip"]["pydra-compose-monai"] == ">=0.3.0"
+    plain = MonaiModels(tmp_path, _brats_whitelist(tmp_path))
+    spec = plain.generate_spec(plain.whitelist()[0], bundle_dir=tmp_path / "bundle")
+    assert spec["packages"]["pip"]["pydra-compose-monai"] == ">=0.2.0"

@@ -21,7 +21,7 @@ packages:
     nibabel: 5.2.1
     pytorch-ignite: '>=0.5'
     tensorboard: 2.17.0
-    pydra-compose-monai: '>=0.3.0'
+    pydra-compose-monai: '>=0.2.0'
     pydra-tasks-dcm2niix: null
   neurodocker:
     dcm2niix: v1.0.20250506
