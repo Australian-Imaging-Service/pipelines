@@ -1,7 +1,7 @@
 schema_version: '2.0'
 license: apache-2.0
 title: PHI-Finder
-version: "0.1.20-post1"
+version: "0.1.20-post2"
 publication:
   kind: wrapper
   upstream:
@@ -36,8 +36,9 @@ commands:
     task:
       type: python
       function: phi_finder.dicom_tools.utils:deidentify_dicom_files
-  # Dataset-level commands need assessor_outputs (an XNAT-only field), so docs
-  # for this spec are generated with scripts/make_docs.py, not 'pydra2app make-docs'.
+  # Dataset-level commands need assessor_outputs (an XNAT-only field) to store their
+  # outputs, so docs for this spec must be generated with
+  # 'pydra2app make-docs --target xnat'.
   aggregate-reports:
     operates_on: medimage/dataset
     assessor_outputs: true
