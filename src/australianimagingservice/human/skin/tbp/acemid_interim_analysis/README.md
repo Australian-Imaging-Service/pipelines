@@ -40,6 +40,7 @@ ported.
 |---|---|---|
 | `InterimAnalysis` | the whole export | `lesions`, `per_participant_lesions`, `per_tile`, `per_patient` |
 | `LesionExtraction` | the whole export | `combined`, `per_participant`, `manifest` |
+| `SessionLesionExtraction` | one participant folder | `lesions` |
 | `PhotodamageAnalysis` | one participant folder | `tiles_dir`, `qc_report`, `per_tile`, `per_patient`, and, with `make_avatar`, `sundamage_panel`, `sundamage_turntable`, `raw_turntable`, `sundamage_avatar` |
 | `TilePreparation` | one participant folder | `tiles_dir`, `qc_report`, `converted_images`, `capture_dir`, `participant` |
 | `AvatarVisualisation` | one session folder and its predictions | avatars (`.glb`), views, report panel, turntable GIFs, `vertex_severity` |
@@ -83,7 +84,8 @@ and sun-damage branches run in parallel.
 | Task | What it does |
 |---|---|
 | `FindBaselineLesionJsons` | Finds `analysis/lesion_data*.json` files over `min_size_mb` (default 1). For each participant it picks the earliest visit and the highest JSON version, and writes `baseline_json_list.csv` |
-| `ExtractLesions` | Turns one JSON's `root.children` into `<participant>_<timestamp>_lesions.csv`, dropping the `img*` and `boundary` columns. Returns None for v1.0.9 JSONs (re-export them from Vectra) or JSONs without the required columns |
+| `FindSessionLesionJson` | The same selection for one participant folder |
+| `ExtractLesions` | Turns one JSON's `root.children` into `<participant>_<timestamp>_lesions.csv`, dropping the `img*` and `boundary` columns. Returns None for v1.0.9 JSONs (re-export them from Vectra) or JSONs without the required columns, or raises an error if `error_if_unusable` is set (as `SessionLesionExtraction` does) |
 | `CombineLesions` | Concatenates the lesion tables into `filtered_lesions.csv`. Despite its name, nothing is filtered, as in the original |
 | `FindBaselineCapture` | Picks the alphabetically first visit folder with at least `min_raw_files` (default 44) Canon raw files |
 | `ListRawImages` | Lists the `*B.CR2`/`*B.CR3` photos. Detects the raw type and reads the camera model from the EXIF |
@@ -159,8 +161,8 @@ This replaces the original scripts' "skip PNGs that already exist" logic.
   them, and the converters are Windows executables.
 - **XNAT.** The spec
   (`specs/australian-imaging-service/human/skin/tbp/acemid-interim-analysis.yaml`)
-  runs `PhotodamageAnalysis` on each session's zipped Vectra export resource, which is
-  converted to a directory automatically. It expects the weights and converters as
-  build resources (`--resources-dir`). Until they can be supplied, it's in the
-  release workflow's `EXCLUDED` list. The lesion extraction runs over the whole
-  export, so it has no session-level command.
+  has two commands, `photodamage` (`PhotodamageAnalysis`) and `lesions`
+  (`SessionLesionExtraction`). Both run on each session's zipped Vectra export
+  resource, which is converted to a directory automatically. The image expects the
+  weights and converters as build resources (`--resources-dir`). Until they can be
+  supplied, the spec is in the release workflow's `EXCLUDED` list.

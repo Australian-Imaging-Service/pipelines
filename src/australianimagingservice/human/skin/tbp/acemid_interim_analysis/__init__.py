@@ -15,7 +15,9 @@ from .lesions import (
     CombineLesions,
     ExtractLesions,
     FindBaselineLesionJsons,
+    FindSessionLesionJson,
     LesionExtraction,
+    SessionLesionExtraction,
 )
 from .tiling import (
     CollateTiles,
@@ -38,6 +40,7 @@ __all__ = [
     "ExtractLesions",
     "FindBaselineCapture",
     "FindBaselineLesionJsons",
+    "FindSessionLesionJson",
     "InterimAnalysis",
     "LesionExtraction",
     "ListParticipants",
@@ -47,6 +50,7 @@ __all__ = [
     "PhotodamageAnalysis",
     "PredictPhotodamage",
     "QcTiles",
+    "SessionLesionExtraction",
     "TextureAvatar",
     "TileImage",
     "TilePreparation",

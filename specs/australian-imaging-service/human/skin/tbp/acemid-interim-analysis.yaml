@@ -1,4 +1,4 @@
-title: "ACEMID interim analysis: photodamage" # Short name for the pipeline referenced in the UI
+title: "ACEMID interim analysis" # Short name for the pipeline referenced in the UI
 license: apache-2.0
 schema_version: "2.0" # the version of the specification format used for this file
 version: "0.1.0"
@@ -50,7 +50,8 @@ docs:
     baseline capture are converted to PNG, cut into 5 x 9 tiles, and tiles with too
     little skin are rejected. The remaining tiles are scored by the Photodamage DermLIP
     MTL v4 model, and the scores are summarised for the participant as a severity score,
-    P(moderate) + 2 P(severe), between 0 and 2.
+    P(moderate) + 2 P(severe), between 0 and 2. A second command tabulates the lesions
+    the Vectra software detected at the baseline visit.
   known_issues:
     - description: >-
         The original scripts don't include the step that made the colour-over-greyscale tiles the model takes. They are assumed to be a greyscale copy of each colour tile stacked below it, which needs confirming with the model's authors.
@@ -93,6 +94,22 @@ commands:
       # Data-loader worker processes need more shared memory than containers get by
       # default
       num_workers: 0
+  lesions:
+    task: australianimagingservice.human.skin.tbp.acemid_interim_analysis:SessionLesionExtraction
+    operates_on: medimage/session
+    sources:
+      VectraExport:
+        field: participant_dir
+        help: "The participant's Vectra export, holding the WB360 capture folders"
+    sinks:
+      acemid_lesions:
+        field: lesions
+        help: "The lesions detected at the baseline visit, one row per lesion"
+    parameters:
+      MinJsonSizeMB:
+        field: min_size_mb
+        help: "Lesion-data JSONs smaller than this (in MB) are taken not to hold lesions"
+        default: 1.0
 resources:
   # Neither is distributed with this repository, so both must be supplied to the build
   # with --resources-dir

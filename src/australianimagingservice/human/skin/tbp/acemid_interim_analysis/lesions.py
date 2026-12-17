@@ -33,6 +33,50 @@ def _version_key(version: str) -> tuple[int | str, ...]:
     return tuple(int(p) if p.isdigit() else p for p in version.split("."))
 
 
+def _select_baseline_jsons(candidates: list[Path]) -> ty.Any:
+    """Pick the newest JSON of each participant's baseline visit.
+
+    ``candidates`` are ``<participant>/<timestamp>/analysis/lesion_data_<X.Y.Z>.json``
+    paths. Returns a DataFrame with a row per participant: json_path, participant,
+    timestamp, filename and json_version. The baseline visit is a participant's
+    earliest timestamp, and of the JSONs exported for it the one with the highest
+    version is taken.
+    """
+    import pandas as pd
+
+    df = pd.DataFrame(
+        [
+            {
+                "json_path": str(p),
+                "participant": p.parent.parent.parent.name,
+                "timestamp": p.parent.parent.name,
+                "filename": p.stem,
+                "json_version": p.stem.split("_")[-1],
+            }
+            for p in candidates
+        ]
+    )
+    logger.info(
+        "Found %d participants and %d valid JSON files across all visits",
+        df["participant"].nunique(),
+        len(df),
+    )
+    df["_version"] = df["json_version"].map(_version_key)
+    return (
+        df.sort_values(
+            by=["participant", "timestamp", "_version"],
+            ascending=[True, True, False],
+        )
+        .drop_duplicates(subset="participant", keep="first")
+        .drop(columns="_version")
+        .reset_index(drop=True)
+    )
+
+
+def _is_lesion_json(path: Path, min_size_mb: float) -> bool:
+    return path.parent.name == "analysis" and path.stat().st_size > min_size_mb * 1e6
+
+
 @python.define(
     outputs={
         "json_files": list[Json],
@@ -77,47 +121,15 @@ def FindBaselineLesionJsons(
         version (the original script's ``baseline_json_list.csv``). It lists all
         participants, even when ``max_participants`` is set
     """
-    import pandas as pd
-
     root = Path(export_dir)
     candidates = [
         p
-        for p in root.rglob("lesion_data*.json")
-        if p.parent.name == "analysis"
-        and p.parent.parent.parent.parent == root
-        and p.stat().st_size > min_size_mb * 1e6
+        for p in root.glob("*/*/analysis/lesion_data*.json")
+        if _is_lesion_json(p, min_size_mb)
     ]
     if not candidates:
         raise FileNotFoundError(f"No valid lesion-data JSON files found in {root}")
-
-    df = pd.DataFrame(
-        [
-            {
-                "json_path": str(p),
-                "participant": p.parent.parent.parent.name,
-                "timestamp": p.parent.parent.name,
-                "filename": p.stem,
-                "json_version": p.stem.split("_")[-1],
-            }
-            for p in candidates
-        ]
-    )
-    logger.info(
-        "Found %d participants and %d valid JSON files across all visits",
-        df["participant"].nunique(),
-        len(df),
-    )
-    # Earliest timestamp, then highest JSON version, for each participant
-    df["_version"] = df["json_version"].map(_version_key)
-    baseline = (
-        df.sort_values(
-            by=["participant", "timestamp", "_version"],
-            ascending=[True, True, False],
-        )
-        .drop_duplicates(subset="participant", keep="first")
-        .drop(columns="_version")
-        .reset_index(drop=True)
-    )
+    baseline = _select_baseline_jsons(candidates)
     manifest = Path.cwd() / "baseline_json_list.csv"
     baseline.to_csv(manifest, index=False)
 
@@ -137,12 +149,64 @@ def FindBaselineLesionJsons(
     )
 
 
+@python.define(outputs={"json_file": Json, "participant": str, "timestamp": str})  # type: ignore[misc]
+def FindSessionLesionJson(
+    participant_dir: Directory, min_size_mb: float = 1.0
+) -> tuple[Json, str, str]:
+    """Find the newest lesion-data JSON of one participant's baseline visit.
+
+    The session-level counterpart of FindBaselineLesionJsons. A JSON is a candidate if
+    it sits at ``<participant_dir>/<timestamp>/analysis/``, its name starts with
+    ``lesion_data`` and it is larger than ``min_size_mb``. The baseline visit is the
+    earliest timestamp, and of the JSONs exported for it the one with the highest
+    version is taken.
+
+    Parameters
+    ----------
+    participant_dir
+        The participant's folder of the export (e.g. a session's Vectra export)
+    min_size_mb
+        JSONs smaller than this (in MB) are taken not to hold lesion data
+
+    Returns
+    -------
+    json_file
+        The selected JSON
+    participant
+        The participant GUID (the name of ``participant_dir``)
+    timestamp
+        The baseline timestamp
+    """
+    root = Path(participant_dir)
+    candidates = [
+        p
+        for p in root.glob("*/analysis/lesion_data*.json")
+        if _is_lesion_json(p, min_size_mb)
+    ]
+    if not candidates:
+        raise FileNotFoundError(f"No valid lesion-data JSON files found in {root}")
+    row = _select_baseline_jsons(candidates).iloc[0]
+    return Json(row["json_path"]), str(row["participant"]), str(row["timestamp"])
+
+
 @python.define(outputs={"lesions": Csv | None})  # type: ignore[misc]
-def ExtractLesions(json_file: Json, participant: str, timestamp: str) -> Csv | None:
+def ExtractLesions(
+    json_file: Json, participant: str, timestamp: str, error_if_unusable: bool = False
+) -> Csv | None:
     """Convert one lesion-data JSON into a table with one row per lesion.
 
     Image (``img*``) and ``boundary`` columns are dropped, and the source file,
     participant and timestamp are added to each row.
+
+    Parameters
+    ----------
+    json_file
+        A ``lesion_data_<X.Y.Z>.json`` file
+    participant, timestamp
+        Added to each row and used to name the table
+    error_if_unusable
+        Raise an error if the JSON can't be used, instead of logging a warning and
+        returning None
 
     Returns
     -------
@@ -155,34 +219,31 @@ def ExtractLesions(json_file: Json, participant: str, timestamp: str) -> Csv | N
     import pandas as pd
 
     json_path = Path(json_file)
+    problem = None
     if json_path.stem.split("_")[-1] == UNSUPPORTED_JSON_VERSION:
-        logger.warning(
-            "Could not use JSON due to old JSON version (%s). Please update it using "
-            "the Vectra software: GUID: %s, timestamp: %s",
-            UNSUPPORTED_JSON_VERSION,
-            participant,
-            timestamp,
+        problem = (
+            f"Could not use JSON due to old JSON version ({UNSUPPORTED_JSON_VERSION}). "
+            f"Please update it using the Vectra software: GUID: {participant}, "
+            f"timestamp: {timestamp}"
         )
-        return None
-    ld = pd.read_json(json_path)
-    if "root" not in ld or "children" not in ld["root"]:
-        logger.warning(
-            "JSON at %s for participant %s at timestamp %s is missing 'root' or "
-            "'children' keys",
-            json_path,
-            participant,
-            timestamp,
-        )
-        return None
-    lesions = pd.DataFrame(ld["root"]["children"])
-    if not all(c in lesions.columns for c in REQUIRED_LESION_COLUMNS):
-        logger.warning(
-            "JSON at %s for participant %s at timestamp %s is missing required "
-            "columns in 'children'",
-            json_path,
-            participant,
-            timestamp,
-        )
+    else:
+        ld = pd.read_json(json_path)
+        if "root" not in ld or "children" not in ld["root"]:
+            problem = (
+                f"JSON at {json_path} for participant {participant} at timestamp "
+                f"{timestamp} is missing 'root' or 'children' keys"
+            )
+        else:
+            lesions = pd.DataFrame(ld["root"]["children"])
+            if not all(c in lesions.columns for c in REQUIRED_LESION_COLUMNS):
+                problem = (
+                    f"JSON at {json_path} for participant {participant} at timestamp "
+                    f"{timestamp} is missing required columns in 'children'"
+                )
+    if problem is not None:
+        if error_if_unusable:
+            raise ValueError(problem)
+        logger.warning(problem)
         return None
     lesions = lesions.loc[:, ~lesions.columns.str.startswith("img")].copy()
     if "boundary" in lesions.columns:
@@ -275,7 +336,46 @@ def LesionExtraction(
     return combine.combined, combine.per_participant, find.manifest
 
 
+@workflow.define(outputs=["lesions"])  # type: ignore[misc]
+def SessionLesionExtraction(
+    participant_dir: Directory, min_size_mb: float = 1.0
+) -> Csv:
+    """Tabulate the lesions detected at one participant's baseline visit.
+
+    The session-level counterpart of LesionExtraction, which fails if the baseline JSON
+    can't be used rather than skipping it.
+
+    Parameters
+    ----------
+    participant_dir
+        The participant's folder of the export (e.g. a session's Vectra export)
+    min_size_mb
+        JSONs smaller than this (in MB) are taken not to hold lesion data
+
+    Returns
+    -------
+    lesions
+        ``<participant>_<timestamp>_lesions.csv``, one row per lesion
+    """
+    find = workflow.add(
+        FindSessionLesionJson(participant_dir=participant_dir, min_size_mb=min_size_mb),
+        name="find",
+    )
+    extract = workflow.add(
+        ExtractLesions(
+            json_file=find.json_file,
+            participant=find.participant,
+            timestamp=find.timestamp,
+            error_if_unusable=True,
+        ),
+        name="extract",
+    )
+    return extract.lesions
+
+
 __all__: ty.List[str] = [
+    "FindSessionLesionJson",
+    "SessionLesionExtraction",
     "FindBaselineLesionJsons",
     "ExtractLesions",
     "CombineLesions",

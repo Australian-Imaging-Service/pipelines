@@ -1,12 +1,15 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 from acemid_test_utils import LESIONS, write_lesion_json
 
 from australianimagingservice.human.skin.tbp.acemid_interim_analysis import (
     ExtractLesions,
     FindBaselineLesionJsons,
+    FindSessionLesionJson,
     LesionExtraction,
+    SessionLesionExtraction,
 )
 
 
@@ -84,3 +87,37 @@ def test_lesion_extraction_workflow(tmp_path: Path) -> None:
         "p3_20220606000000_lesions.csv",
     ]
     assert len(pd.read_csv(outputs.manifest)) == 3
+
+
+def test_find_session_lesion_json(tmp_path: Path) -> None:
+    export = tmp_path / "export"
+    write_lesion_json(export, "guid1", "20220101000000", "1.0.9", LESIONS)
+    newest = write_lesion_json(export, "guid1", "20220101000000", "1.0.10", LESIONS)
+    write_lesion_json(export, "guid1", "20230101000000", "1.0.12", LESIONS)
+    outputs = FindSessionLesionJson(participant_dir=export / "guid1", min_size_mb=0)(
+        cache_root=tmp_path / "cache"
+    )
+    assert Path(outputs.json_file) == newest
+    assert outputs.participant == "guid1"
+    assert outputs.timestamp == "20220101000000"
+
+
+def test_session_lesion_extraction(tmp_path: Path) -> None:
+    export = tmp_path / "export"
+    write_lesion_json(export, "guid1", "20220101000000", "1.0.10", LESIONS)
+    outputs = SessionLesionExtraction(participant_dir=export / "guid1", min_size_mb=0)(
+        cache_root=tmp_path / "cache", worker="debug"
+    )
+    assert Path(outputs.lesions).name == "guid1_20220101000000_lesions.csv"
+    df = pd.read_csv(outputs.lesions)
+    assert list(df["uuid"]) == ["a", "b"]
+    assert (df["participant_guid"] == "guid1").all()
+
+
+def test_session_lesion_extraction_unusable(tmp_path: Path) -> None:
+    export = tmp_path / "export"
+    write_lesion_json(export, "guid1", "20220101000000", "1.0.9", LESIONS)
+    with pytest.raises(Exception, match="re-export|old JSON version"):
+        SessionLesionExtraction(participant_dir=export / "guid1", min_size_mb=0)(
+            cache_root=tmp_path / "cache", worker="debug"
+        )
