@@ -1,0 +1,67 @@
+title: MONAI BraTS MRI segmentation
+authors:
+- name: MONAI Consortium
+  email: monai.contact@gmail.com
+docs:
+  info_url: https://monai.io/model-zoo.html
+  description: '3D segmentation model for delineating brain tumor subregions from
+    multimodal MRI scans (T1, T1c, T2, FLAIR). The model processes 4-channel input
+    volumes with 1mm isotropic resolution and outputs 3-channel segmentation masks
+    for tumor core (TC), whole tumor (WT), and enhancing tumor (ET).
+
+
+    MONAI Model Zoo bundle `brats_mri_segmentation`, version 0.5.5.'
+base_image:
+  name: projectmonai/monai
+  tag: 1.6.1
+  package_manager: apt
+packages:
+  pip:
+    nibabel: 5.2.1
+    pytorch-ignite: '>=0.5'
+    scikit-learn: 1.5.1
+    tensorboard: 2.17.0
+    pydra-compose-monai: '>=0.3.0'
+    pydra-tasks-dcm2niix: null
+  neurodocker:
+    dcm2niix: v1.0.20250506
+version: 0.5.5
+resources:
+  brats_mri_segmentation-bundle:
+    path: /monai-bundles/brats_mri_segmentation
+commands:
+  monai-brats-segmentation:
+    task:
+      type: monai
+      bundle: /monai-bundles/brats_mri_segmentation
+      split_channels: true
+    operates_on: medimage/session
+    sources:
+      T1c:
+        datatype: medimage/nifti-gz+convertible-to
+        help: 'T1c: channel 0 of ''image''. MR image, format: magnitude, 4 channel(s),
+          patch size: [''8*n'', ''8*n'', ''8*n'']'
+        path: network_data_format/inputs/image
+      T1:
+        datatype: medimage/nifti-gz+convertible-to
+        help: 'T1: channel 1 of ''image''. MR image, format: magnitude, 4 channel(s),
+          patch size: [''8*n'', ''8*n'', ''8*n'']'
+        path: network_data_format/inputs/image
+      T2:
+        datatype: medimage/nifti-gz+convertible-to
+        help: 'T2: channel 2 of ''image''. MR image, format: magnitude, 4 channel(s),
+          patch size: [''8*n'', ''8*n'', ''8*n'']'
+        path: network_data_format/inputs/image
+      FLAIR:
+        datatype: medimage/nifti-gz+convertible-to
+        help: 'FLAIR: channel 3 of ''image''. MR image, format: magnitude, 4 channel(s),
+          patch size: [''8*n'', ''8*n'', ''8*n'']'
+        path: network_data_format/inputs/image
+    sinks:
+      pred:
+        datatype: medimage/nifti-gz
+        help: 'format: segmentation, 3 channel(s), patch size: [''8*n'', ''8*n'',
+          ''8*n'']'
+        path: monai/brats_mri_segmentation/pred
+    parameters: {}
+license: apache-2.0

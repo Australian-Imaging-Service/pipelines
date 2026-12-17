@@ -40,6 +40,29 @@ models:
       # NB: trades exact fidelity (the model was validated against 0.4.11) for
       # being runnable at all. Revisit if the bundle is republished.
       pytorch-ignite: ">=0.5"
+  # Segments brain tumour sub-regions (TC, WT, ET) from four co-registered,
+  # skull-stripped, 1 mm MRIs. Writes a BraTS label map (1 = necrotic core,
+  # 2 = oedema, 4 = enhancing tumour). Inputs must already be preprocessed as
+  # BraTS data is (as FeTS2022 is); clinical scans need a preprocessing
+  # pipeline first. The bundle says it is an example, not for diagnostic use.
+  brats_mri_segmentation:
+    version: "0.5.5"
+    species: human
+    anatomy: neuro
+    technique: mri
+    datatype: anat
+    pipeline_name: brats-segmentation
+    # From the bundle's LICENSE file. Its docs/data_license.txt asks research
+    # users of the BraTS 2018 training data to cite the BraTS papers.
+    license: apache-2.0
+    # The bundle loads its 4-channel `image` from a list of files
+    # [T1c, T1, T2, FLAIR] (LoadImaged stacks them channel-first; there is no
+    # EnsureChannelFirstd), so each channel gets its own source.
+    split_channels: true
+    package_overrides:
+      # Same pytorch-ignite 0.4.11 import failure as wholeBody_ct_segmentation;
+      # inference with 0.5.4 reproduced the reference output exactly.
+      pytorch-ignite: ">=0.5"
 # Reviewed and deliberately not published.
 #   reason:     why, for whoever reads the triage report later
 #   at_version: the version reviewed. The model resurfaces in triage once the
