@@ -70,6 +70,11 @@ test = [
     "pydra2app>=0.23.5",
     "pydra2app-xnat>=0.9.1",
     "australianimagingservice[monai]",
+    # For the ACEMID interim analysis tests, which don't need the heavier
+    # dependencies of its inference and 3D rendering
+    "numpy",
+    "pandas",
+    "pillow",
 ]
 
 # >=0.2.0 raises FileNotFoundError carrying the bundle path when the bundle
@@ -78,6 +83,21 @@ test = [
 # the image's resources). Earlier versions failed in ways it could not act on,
 # so a spec referencing a not-yet-fetched bundle could not be built at all.
 monai = ["monai >=1.4.0", "pydra-compose-monai >=0.2.0", "huggingface_hub"]
+
+# The ACEMID interim analysis (human.skin.tbp.acemid_interim_analysis): torch,
+# torchvision and open-clip-torch for the photodamage model, and open3d, opencv and
+# matplotlib for the 3D avatar visualisation.
+acemid = [
+    "numpy",
+    "pandas",
+    "pillow",
+    "matplotlib",
+    "opencv-python-headless",
+    "open3d",
+    "torch",
+    "torchvision",
+    "open-clip-torch",
+]
 
 [project.urls]
 repository = "https://github.com/Australian-Imaging-Service/pipelines"
@@ -101,7 +121,11 @@ packages = ["australianimagingservice"]
 [tool.ruff]
 target-version = "py311"
 line-length = 88
-extend-exclude = ["australianimagingservice/_version.py"]
+extend-exclude = [
+    "australianimagingservice/_version.py",
+    # Vendored unmodified from ACEMID-Interim-Analysis, see the note at their tops
+    "**/acemid_interim_analysis/_vendor/*",
+]
 
 [tool.ruff.lint]
 # As in accessionflow, apart from "I" (import sorting), left out for now to avoid
@@ -135,6 +159,11 @@ explicit_package_bases = true
 # root, under pre-commit), so they match the package's real import paths
 mypy_path = "$MYPY_CONFIG_FILE_DIR"
 exclude = ["tests", "scripts", "docs", "build", "dist"]
+
+# Vendored unmodified from ACEMID-Interim-Analysis, so left untyped
+[[tool.mypy.overrides]]
+module = ["australianimagingservice.human.skin.tbp.acemid_interim_analysis._vendor.*"]
+ignore_errors = true
 
 # TODO: remove once the node wiring in these workflows is finished. They reference
 # nodes that haven't been added yet (e.g. `dwi_permvols_posteddy`), so the type errors

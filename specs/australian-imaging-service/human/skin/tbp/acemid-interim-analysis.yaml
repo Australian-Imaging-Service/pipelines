@@ -1,0 +1,105 @@
+title: "ACEMID interim analysis: photodamage" # Short name for the pipeline referenced in the UI
+license: apache-2.0
+schema_version: "2.0" # the version of the specification format used for this file
+version: "0.1.0"
+publication:
+  kind: ais-developed
+base_image:
+  # CUDA 12.6 needs an NVIDIA driver >= 560 on GPU nodes, as for t1w-preprocess. It
+  # also runs on the CPU.
+  name: pytorch/pytorch
+  tag: 2.14.1-cuda12.6-cudnn9-runtime
+  package_manager: apt
+packages:
+  system:
+    # The WB360 raw converters are Windows executables
+    - wine64
+    # Needed by opencv and open3d
+    - libgl1
+    - libglib2.0-0
+    - libgomp1
+  pip:
+    numpy:
+    pandas:
+    pillow:
+    matplotlib:
+    opencv-python-headless:
+    open3d:
+    open-clip-torch:
+    fileformats:
+    fileformats-medimage:
+    pydra: '>=1.0a12'
+    pydra2app:
+    frametree:
+    frametree-xnat:
+    australianimagingservice:
+authors:
+  # Authors of the pipeline. The first email will be considered to be the maintainer of
+  # the generated container images
+  - name: Adam Mothershaw
+    email: a.mothershaw@uq.edu.au
+  - name: An Zhao
+    email: an.zhao@sydney.edu.au
+  - name: Thomas G. Close
+    email: thomas.close@sydney.edu.au
+docs:
+  info_url: https://github.com/Australian-Imaging-Service/ACEMID-Interim-Analysis
+  description: |
+    Predicts photodamage (sun damage) and pigmentation from the baseline Vectra WB360
+    total-body photography of an ACEMID participant. The "B" view raw photos of the
+    baseline capture are converted to PNG, cut into 5 x 9 tiles, and tiles with too
+    little skin are rejected. The remaining tiles are scored by the Photodamage DermLIP
+    MTL v4 model, and the scores are summarised for the participant as a severity score,
+    P(moderate) + 2 P(severe), between 0 and 2.
+  known_issues:
+    - description: >-
+        The original scripts don't include the step that made the colour-over-greyscale tiles the model takes. They are assumed to be a greyscale copy of each colour tile stacked below it, which needs confirming with the model's authors.
+commands:
+  photodamage:
+    task: australianimagingservice.human.skin.tbp.acemid_interim_analysis:PhotodamageAnalysis
+    operates_on: medimage/session
+    sources:
+      VectraExport:
+        field: participant_dir
+        help: "The participant's Vectra export, holding the WB360 capture folders"
+    sinks:
+      acemid_photodamage_tiles:
+        field: tiles_dir
+        help: "The tiles that passed QC, with those that failed in QC_FAIL/"
+      acemid_photodamage_tile_qc:
+        field: qc_report
+        help: "The QC result of each tile"
+      acemid_photodamage_per_tile:
+        field: per_tile
+        help: "The photodamage and pigmentation predictions for each tile"
+      acemid_photodamage_summary:
+        field: per_patient
+        help: "The participant's severity and pigmentation scores"
+    parameters:
+      MinSkinProportion:
+        field: min_skin_proportion
+        help: "Tiles with a lower proportion of skin pixels are rejected"
+        default: 0.33
+      BatchSize:
+        field: batch_size
+        help: "Tiles per inference batch"
+        default: 128
+    configuration:
+      checkpoint: /ais_resources/acemid-photodamage-model/best.pt
+      model_config: /ais_resources/acemid-photodamage-model/config.json
+      converter_v1: /ais_resources/wb360-raw-converters/raw_converter_v1/convertCR2.exe
+      converter_v2: /ais_resources/wb360-raw-converters/raw_converter_v2/WbRawToPng.exe
+      use_wine: true
+      # Data-loader worker processes need more shared memory than containers get by
+      # default
+      num_workers: 0
+resources:
+  # Neither is distributed with this repository, so both must be supplied to the build
+  # with --resources-dir
+  acemid-photodamage-model:
+    path: /ais_resources/acemid-photodamage-model
+    description: The Photodamage DermLIP MTL v4 weights (best.pt) and config.json
+  wb360-raw-converters:
+    path: /ais_resources/wb360-raw-converters
+    description: >-
+      Canfield's WB360 raw converters, raw_converter_v1/convertCR2.exe and raw_converter_v2/WbRawToPng.exe, with their DLLs

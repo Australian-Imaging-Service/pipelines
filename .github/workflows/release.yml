@@ -69,6 +69,7 @@ jobs:
           # excluding nothing.
           EXCLUDED: |
             human/neuro/mri/anat/smriprep   # BIDS app, unverified against the current pydra2app schema
+            human/skin/tbp/acemid-interim-analysis   # model weights and WB360 raw converters aren't available to the build yet
         run: |
           set -euo pipefail
           find specs/australian-imaging-service -name '*.yaml' \
