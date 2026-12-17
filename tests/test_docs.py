@@ -1,8 +1,8 @@
 import os
 from pathlib import Path
 from click.testing import CliRunner
+from pydra2app.core.cli import make_docs
 from frametree.core.utils import show_cli_trace
-from scripts.make_docs import make_docs
 
 PKG_PATH = Path(__file__).parent.parent.absolute()
 
@@ -15,6 +15,8 @@ def test_make_docs(tmp_path: Path) -> None:
     results = runner.invoke(
         make_docs,
         [
+            "--target",
+            "xnat",
             str(PKG_PATH / "specs" / "australian-imaging-service"),
             str(tmp_path),
             "--flatten",
