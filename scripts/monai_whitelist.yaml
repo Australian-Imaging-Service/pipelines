@@ -12,6 +12,9 @@
 # pipeline ID. `pipeline_name` defaults to the Zoo name in lowercase and hyphens.
 # Set it when that would repeat the directories, e.g. `segmentation` rather than
 # `whole-body-ct-segmentation` under human/whole-body/ct/.
+# `split_channels: true` gives each multi-channel input one source per channel
+# (named from the bundle's channel_def), passed to the bundle as a list in channel
+# order. Set it only for bundles that load such an input from separate files.
 models:
   # Segments 104 structures from a single-channel CT, so it spans anatomy
   # rather than sitting in one -- hence `whole-body` rather than picking a

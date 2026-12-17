@@ -37,7 +37,8 @@ MONAI_OPERATES_ON = "medimage/session"
 #: randomly-initialised weights and produced plausible but meaningless output.
 #: >=0.2.0 raises FileNotFoundError carrying the bundle path when the bundle
 #: isn't on the host, which is what pydra2app's `can_defer_task` keys on.
-PYDRA_COMPOSE_MONAI_REQ = ">=0.2.0"
+#: >=0.3.0 understands `split_channels` in the inline task (see WhitelistEntry).
+PYDRA_COMPOSE_MONAI_REQ = ">=0.3.0"
 
 #: XNAT holds scans as DICOM, but bundles read NIfTI, so NIfTI sources are
 #: marked convertible and dcm2niix is installed to do the conversion. The MONAI
@@ -68,6 +69,11 @@ class WhitelistEntry(ty.NamedTuple):
     #: Overrides the part of the file name after ``monai-``, for when the Zoo
     #: name repeats what the spec's directories already say.
     pipeline_name: Optional[str] = None
+    #: Give each multi-channel input one source per `channel_def` entry, passed
+    #: to the bundle as a list in channel order. Only for bundles that load the
+    #: input from a list of single-channel files: metadata can't say whether a
+    #: bundle wants that or one multi-channel file, so it's a human decision.
+    split_channels: bool = False
 
 
 class DeclinedEntry(ty.NamedTuple):
@@ -117,6 +123,12 @@ class MonaiModels:
                         f"words joined by hyphens, without the {PIPELINE_PREFIX!r} "
                         "prefix (it is added)"
                     )
+            split_channels = cfg.get("split_channels", False)
+            if not isinstance(split_channels, bool):
+                raise ValueError(
+                    f"{name}: split_channels must be true or false, not "
+                    f"{split_channels!r}"
+                )
             entries.append(
                 WhitelistEntry(
                     name=name,
@@ -131,6 +143,7 @@ class MonaiModels:
                     },
                     license=cfg.get("license"),
                     pipeline_name=pipeline_name,
+                    split_channels=split_channels,
                 )
             )
         return entries
@@ -422,7 +435,11 @@ class MonaiModels:
         runs, by which point ``resources`` guarantees it exists.
         """
         metadata = self.bundle_metadata(bundle_dir)
-        fragment = spec_fragment(bundle_dir)
+        # Only passed when set, so a spec without it is generated exactly as before.
+        if entry.split_channels:
+            fragment = spec_fragment(bundle_dir, split_channels=True)
+        else:
+            fragment = spec_fragment(bundle_dir)
         # The bundle's own pins first, then the whitelist's overrides.
         # Optional: a None version installs the package unpinned
         pip: Dict[str, Optional[str]] = dict(self.required_packages(bundle_dir))
@@ -456,11 +473,17 @@ class MonaiModels:
             sink["path"] = f"monai/{entry.name}/{out_name}"
             sinks[out_name] = sink
 
+        task: Dict[str, ty.Any] = {
+            "type": "monai",
+            "bundle": self.runtime_bundle_path(entry),
+        }
+        if entry.split_channels:
+            # pydra.utils.structure() passes extra task keys to
+            # pydra.compose.monai.define(), so the image builds the same
+            # per-channel fields the sources below were generated from.
+            task["split_channels"] = True
         command = {
-            "task": {
-                "type": "monai",
-                "bundle": self.runtime_bundle_path(entry),
-            },
+            "task": task,
             "operates_on": MONAI_OPERATES_ON,
             "sources": sources,
             "sinks": sinks,
@@ -646,6 +669,9 @@ class MonaiModels:
                     "    pipeline_name:  # optional, gives monai-<pipeline_name>.yaml"
                 )
                 lines.append("    datatype:   # MRI only: anat | func | dwi | perf")
+                lines.append(
+                    "    split_channels:  # optional, true = one source per channel"
+                )
             lines.append("```\n")
 
         if stale:

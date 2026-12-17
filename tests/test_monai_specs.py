@@ -1145,3 +1145,89 @@ def test_triage_report_quiet_when_nothing_to_do(tmp_path: Path, whitelist_file: 
     needs_attention, body = mm.triage_report({"spleen_ct_segmentation": "0.6.1"})
     assert not needs_attention
     assert "No MONAI models need triage" in body
+
+
+# ---------------------------------------------------------------------------
+# split_channels: multi-channel bundles fed by one source per channel
+# ---------------------------------------------------------------------------
+
+
+def _split_fragment(bundle, split_channels=False):
+    names = ["T1c", "T1", "T2", "FLAIR"] if split_channels else ["image"]
+    return {
+        "sources": {
+            n: {"datatype": "medimage/nifti-gz", "help": n,
+                "path": "network_data_format/inputs/image"}
+            for n in names
+        },
+        "sinks": {
+            "pred": {"datatype": "medimage/nifti-gz", "help": "out",
+                     "path": "network_data_format/outputs/pred"}
+        },
+        "parameters": {},
+    }
+
+
+def _brats_whitelist(tmp_path: Path, **extra) -> Path:
+    p = tmp_path / "monai_whitelist.yaml"
+    p.write_text(yaml.safe_dump({"models": {"brats_mri_segmentation": {
+        "version": "0.5.5", "species": "human", "anatomy": "neuro",
+        "technique": "mri", "pipeline_name": "brats-segmentation", **extra}}}))
+    return p
+
+
+def test_whitelist_parses_split_channels(tmp_path):
+    on = MonaiModels(tmp_path, _brats_whitelist(tmp_path, split_channels=True))
+    assert on.whitelist()[0].split_channels is True
+    off = MonaiModels(tmp_path, _brats_whitelist(tmp_path))
+    assert off.whitelist()[0].split_channels is False
+
+
+def test_whitelist_rejects_non_bool_split_channels(tmp_path):
+    mm = MonaiModels(tmp_path, _brats_whitelist(tmp_path, split_channels="yes"))
+    with pytest.raises(ValueError, match="split_channels"):
+        mm.whitelist()
+
+
+def test_generate_spec_writes_split_channels_into_task(tmp_path, monkeypatch):
+    import scripts.monai_specs as ms
+
+    calls = []
+
+    def fragment(bundle, **kwargs):
+        calls.append(kwargs)
+        return _split_fragment(bundle, **kwargs)
+
+    monkeypatch.setattr(ms, "spec_fragment", fragment)
+    mm = MonaiModels(tmp_path, _brats_whitelist(tmp_path, split_channels=True))
+    spec = mm.generate_spec(mm.whitelist()[0], bundle_dir=tmp_path / "bundle")
+    cmd = next(iter(spec["commands"].values()))
+    assert cmd["task"] == {
+        "type": "monai",
+        "bundle": "/monai-bundles/brats_mri_segmentation",
+        "split_channels": True,
+    }
+    assert list(cmd["sources"]) == ["T1c", "T1", "T2", "FLAIR"]
+    assert calls == [{"split_channels": True}]
+
+
+def test_generate_spec_omits_split_channels_by_default(tmp_path, monkeypatch):
+    import scripts.monai_specs as ms
+
+    monkeypatch.setattr(ms, "spec_fragment", _split_fragment)
+    mm = MonaiModels(tmp_path, _brats_whitelist(tmp_path))
+    spec = mm.generate_spec(mm.whitelist()[0], bundle_dir=tmp_path / "bundle")
+    assert "split_channels" not in next(iter(spec["commands"].values()))["task"]
+
+
+def test_generated_split_channels_spec_loads_as_xnatapp(tmp_path, monkeypatch):
+    import scripts.monai_specs as ms
+    from pydra2app.xnat import XnatApp
+
+    monkeypatch.setattr(ms, "spec_fragment", _split_fragment)
+    mm = MonaiModels(tmp_path, _brats_whitelist(tmp_path, split_channels=True))
+    written, _ = mm.sync(download_bundle=lambda entry: _make_synthetic_bundle(tmp_path / "dl"))
+    image_spec = XnatApp.load(written[0], allow_deferred=True)
+    command = image_spec.command()
+    assert command.deferred
+    assert command.source_names == ["T1c", "T1", "T2", "FLAIR"]
