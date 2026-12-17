@@ -248,13 +248,19 @@ jobs:
           P2A_ACCESS_TOKEN: ${{ secrets.GHCR_TOKEN || github.token }}
           SPEC: ${{ matrix.spec }}
         run: |
+          # assessor_outputs stores every command's outputs in XNAT assessors (or
+          # project assets, for dataset-level commands), so they follow the project's
+          # access rules. Needs XNAT 1.10+; older XNATs fall back to the existing
+          # storage. It's a build option rather than part of the specs, as it changes
+          # where XNAT stores the results, not what the pipelines do.
           pydra2app make xnat "./specs/australian-imaging-service/$SPEC.yaml" \
             --registry ghcr.io \
             --loglevel info \
             --resources-dir ./resources \
             --spec-root ./specs \
             --dont-check-registry \
-            --source-package ./src
+            --source-package ./src \
+            --assessor-outputs
       - name: Dump XNAT command JSON to file
         run: |
           set -euo pipefail
@@ -275,8 +281,6 @@ jobs:
       # inputs/outputs/parameters are always correctly introspected, without
       # needing every pipeline's task package (e.g. phi-finder) importable on
       # the CI runner. Mirrors how the XNAT command JSON above is generated.
-      # '--target xnat' loads the specs as XNAT apps, so XNAT-only fields such as
-      # 'assessor_outputs' (needed by dataset-level commands) are accepted.
       - name: Generate pipeline docs from built image
         run: |
           set -euo pipefail
@@ -285,7 +289,7 @@ jobs:
             --entrypoint /bin/bash \
             -v "$PWD/generated-docs:/generated-docs" \
             "$IMAGE_TAG" \
-            -c "conda run -n pydra2app pydra2app make-docs --target xnat /pydra2app-spec.yaml /generated-docs --flatten --default-axes medimage --spec-root /"
+            -c "conda run -n pydra2app pydra2app make-docs /pydra2app-spec.yaml /generated-docs --flatten --default-axes medimage --spec-root /"
       - name: Upload generated pipeline docs
         uses: actions/upload-artifact@v4
         with:
@@ -347,7 +351,7 @@ jobs:
       # build matrix, but degrades to generic input/output/parameter info for
       # any task whose package isn't installed here on the runner.
       - name: Generate baseline pipeline docs
-        run: pydra2app make-docs --target xnat ./specs/australian-imaging-service docs/pipelines --flatten --default-axes medimage
+        run: pydra2app make-docs ./specs/australian-imaging-service docs/pipelines --flatten --default-axes medimage
       # Overlays docs generated from inside each spec's just-built image (see
       # 'Generate pipeline docs from built image' in build-and-deploy) on top of
       # the baseline -- those have correctly introspected inputs/outputs/

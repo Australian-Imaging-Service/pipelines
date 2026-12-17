@@ -67,8 +67,8 @@ test = [
     "frametree>=0.17.4",
     "frametree-xnat>=0.6.16",
     "xnat4tests>=0.3.14",
-    "pydra2app>=0.23.6",
-    "pydra2app-xnat>=0.9.1",
+    "pydra2app>=0.24.0",
+    "pydra2app-xnat>=0.12.0",
     "australianimagingservice[monai]",
 ]
 

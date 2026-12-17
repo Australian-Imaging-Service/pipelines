@@ -15,8 +15,6 @@ def test_make_docs(tmp_path: Path) -> None:
     results = runner.invoke(
         make_docs,
         [
-            "--target",
-            "xnat",
             str(PKG_PATH / "specs" / "australian-imaging-service"),
             str(tmp_path),
             "--flatten",

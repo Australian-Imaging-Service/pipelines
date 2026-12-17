@@ -36,12 +36,11 @@ commands:
     task:
       type: python
       function: phi_finder.dicom_tools.utils:deidentify_dicom_files
-  # Dataset-level commands need assessor_outputs (an XNAT-only field) to store their
-  # outputs, so docs for this spec must be generated with
-  # 'pydra2app make-docs --target xnat'.
+  # Run over the whole project, so its outputs are stored in a project asset, which
+  # needs the images to be built with '--assessor-outputs' (see the
+  # build step in .github/workflows/release.yml)
   aggregate-reports:
     operates_on: medimage/dataset
-    assessor_outputs: true
     task:
       type: python
       function: phi_finder.reporting.aggregate:aggregate_reports
