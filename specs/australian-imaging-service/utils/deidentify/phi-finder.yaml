@@ -1,7 +1,7 @@
 schema_version: '2.0'
 license: apache-2.0
 title: PHI-Finder
-version: "0.1.20-post2"
+version: 0.1.22
 publication:
   kind: wrapper
   upstream:
@@ -27,9 +27,39 @@ packages:
   conda:
     tesseract: 5.5.0
   pip:
-    phi-finder: "0.1.20"
+    phi-finder: "0.1.22"
+    # CPU-only build (phi-finder runs GLiNER on CPU), to save ~4-5 GB
     torch:
+      url: https://download.pytorch.org/whl/cpu/torch-2.6.0%2Bcpu-cp311-cp311-linux_x86_64.whl
     thinc:
+    # spaCy models installed here so they aren't downloaded on every run.
+    en-core-web-lg:
+      url: https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl
+    en-core-web-sm:
+      url: https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+# GLiNER installed here so they aren't downloaded on every run.
+resources:
+  gliner-pii-gliner-config:
+    path: /opt/phi-finder/models/gliner-pii/gliner_config.json
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/gliner_config.json
+  gliner-pii-pytorch-model:
+    path: /opt/phi-finder/models/gliner-pii/pytorch_model.bin
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/pytorch_model.bin
+  gliner-pii-tokenizer:
+    path: /opt/phi-finder/models/gliner-pii/tokenizer.json
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/tokenizer.json
+  gliner-pii-tokenizer-config:
+    path: /opt/phi-finder/models/gliner-pii/tokenizer_config.json
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/tokenizer_config.json
+  gliner-pii-added-tokens:
+    path: /opt/phi-finder/models/gliner-pii/added_tokens.json
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/added_tokens.json
+  gliner-pii-special-tokens-map:
+    path: /opt/phi-finder/models/gliner-pii/special_tokens_map.json
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/special_tokens_map.json
+  gliner-pii-spm:
+    path: /opt/phi-finder/models/gliner-pii/spm.model
+    url: https://huggingface.co/nvidia/gliner-pii/resolve/bd23e8ef4425fd04e34c5204ab49ffaa706eae79/spm.model
 commands:
   phi-finder:
     operates_on: medimage/session
