@@ -248,13 +248,19 @@ jobs:
           P2A_ACCESS_TOKEN: ${{ secrets.GHCR_TOKEN || github.token }}
           SPEC: ${{ matrix.spec }}
         run: |
+          # assessor_outputs stores every command's outputs in XNAT assessors (or
+          # project assets, for dataset-level commands), so they follow the project's
+          # access rules. Needs XNAT 1.10+; older XNATs fall back to the existing
+          # storage. It's a build option rather than part of the specs, as it changes
+          # where XNAT stores the results, not what the pipelines do.
           pydra2app make xnat "./specs/australian-imaging-service/$SPEC.yaml" \
             --registry ghcr.io \
             --loglevel info \
             --resources-dir ./resources \
             --spec-root ./specs \
             --dont-check-registry \
-            --source-package ./src
+            --source-package ./src \
+            --assessor-outputs
       - name: Dump XNAT command JSON to file
         run: |
           set -euo pipefail
